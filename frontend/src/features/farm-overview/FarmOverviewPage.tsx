@@ -1,6 +1,7 @@
 import { failedDashboardRefresh } from './dashboardRefresh';
 import { formatDashboardTime } from '../../shared/presentation';
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useId, useRef } from 'react';
+import { UrgentIrrigationNotice } from './components/UrgentIrrigationNotice';
 import { useFarmMap } from '../farm-map/hooks/useFarmMap';
 import { MapLegend } from '../farm-map/MapLegend';
 import { dashboardMap } from '../farm-map/dashboardMap';
@@ -15,8 +16,6 @@ import { useFarmContext } from '../farm-context/FarmContext';
 import { useFarmDashboard } from './hooks/useFarmDashboard';
 import type { FarmOverviewContentProps } from './types';
 import { PlotList } from './components/PlotList';
-import { AlertSummary } from './components/AlertSummary';
-import { DataFreshnessNotice } from './components/DataFreshnessNotice';
 import { IrrigationPlanSummary } from './components/IrrigationPlanSummary';
 
 export function FarmOverviewContent({
@@ -29,6 +28,15 @@ export function FarmOverviewContent({
   mapError,
   weather,
 }: FarmOverviewContentProps) {
+  const plotList = useRef<HTMLDetailsElement>(null);
+  const plotListId = useId();
+  const showPlots = () => {
+    const details = plotList.current;
+    if (!details) return;
+    details.open = true;
+    details.scrollIntoView({ block: 'start' });
+    details.querySelector('summary')?.focus({ preventScroll: true });
+  };
   let mapped = farmMap;
   let boundaryError = mapError;
   if (mapped) {
@@ -42,71 +50,47 @@ export function FarmOverviewContent({
   }
   return (
     <div className="grid gap-5">
-      <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#e0e8da] bg-[#edf3e6] px-5 py-5 sm:px-6">
-        <div>
-          <p className="mb-1.5 text-[11px] font-semibold tracking-[.15em] text-[#7b8b71] uppercase">
-            Farm overview
-          </p>
-          <h2 className="text-2xl font-semibold tracking-tight text-[#233f2d]">
-            {dashboard.farm.name}
-          </h2>
-          <p className="mt-2 text-xs text-[#76846e]">
-            {dashboard.summary.totalPlots}{' '}
-            {dashboard.summary.totalPlots === 1 ? 'plot' : 'plots'}
-          </p>
-        </div>
-        <a
-          href="#/settings"
-          className="rounded-lg border border-[#d1ddc9] bg-white/80 px-4 py-2.5 text-xs font-medium text-[#42613d] no-underline hover:bg-white"
-        >
-          Manage farm
-        </a>
-      </header>
       {dashboard.plots
         .filter((plot) => plot.setupState === 'settings_required')
         .map((plot) => (
           <section
             key={plot.plotId}
-            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#dce5d7] bg-white px-5 py-4"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#dfe5df] bg-white px-5 py-4"
           >
             <div>
               <h3 className="text-sm font-semibold">
                 Finish setting up {plot.name}
               </h3>
-              <p className="mt-1 text-sm text-[#53645a]">
+              <p className="mt-1 text-sm text-[#66776d]">
                 Configure sensors, soil and irrigation in Plot settings.
               </p>
             </div>
             <button
               type="button"
               disabled={disabled}
-              className="rounded-lg bg-[#356b2f] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+              className="rounded-lg bg-[#315f48] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
               onClick={() => onConfigurePlot?.(plot.plotId)}
             >
               Configure plot
             </button>
           </section>
         ))}
-      {dashboard.activeAlerts.length > 0 ? (
-        <AlertSummary alerts={dashboard.activeAlerts} plots={dashboard.plots} />
-      ) : (
-        <p className="-mt-2 text-xs text-[#7d8975]">No active alerts.</p>
-      )}
-      <DataFreshnessNotice
-        count={dashboard.summary.staleOrUnavailablePlots}
+      <UrgentIrrigationNotice
         plots={dashboard.plots}
+        onSelectPlot={onSelectPlot}
+        disabled={disabled ?? false}
       />
-      <div className="grid min-w-0 items-start gap-5 min-[1100px]:grid-cols-[minmax(0,1.7fr)_minmax(260px,1fr)]">
+      <div className="grid min-w-0 gap-5">
         <section
           aria-label="Farm map"
-          className="overflow-hidden rounded-2xl border border-[#dde5d8] bg-white shadow-sm shadow-[#233f2d]/3"
+          className="overflow-hidden rounded-2xl border border-[#dfe5df] bg-white shadow-sm shadow-[#233f2d]/3"
         >
-          <div className="flex items-center justify-between gap-3 border-b border-[#e7ebe2] px-5 py-3.5">
+          <div className="flex items-center justify-between gap-3 border-b border-[#dfe5df] px-5 py-3.5">
             <div>
-              <h3 className="text-sm font-semibold text-[#304b3b]">
-                Your farm
+              <h3 className="text-sm font-semibold text-[#263f30]">
+                {dashboard.farm.name}
               </h3>
-              <p className="mt-1 text-[10px] text-[#7a8c70]">
+              <p className="mt-1 text-[10px] text-[#66776d]">
                 Updated{' '}
                 {formatDashboardTime(
                   dashboard.generatedAt,
@@ -114,23 +98,28 @@ export function FarmOverviewContent({
                 )}
               </p>
             </div>
-            <a
-              href="#/settings/boundaries"
-              className="text-xs font-medium text-[#7a8c70] no-underline hover:text-[#294e38]"
+            <button
+              type="button"
+              onClick={showPlots}
+              aria-controls={plotListId}
+              className="min-h-10 shrink-0 rounded-lg px-3 py-2 text-xs font-semibold text-[#315f48] hover:bg-[#f5f9f3]"
             >
-              Manage boundaries ↗
-            </a>
+              View plots ({dashboard.plots.length}) ↓
+            </button>
           </div>
           {mapped ? (
             <Suspense
               fallback={
-                <p role="status" className="p-6 text-sm text-[#7b8873]">
+                <p
+                  role="status"
+                  className="flex h-116 items-center justify-center p-6 text-sm text-[#66776d] sm:h-150 xl:h-[min(70vh,760px)] xl:min-h-150"
+                >
                   Loading farm map…
                 </p>
               }
             >
               <FarmMap
-                compact
+                showPlotPreview
                 data={mapped}
                 selected={currentPlotId}
                 onInspect={(id) => {
@@ -141,23 +130,29 @@ export function FarmOverviewContent({
           ) : (
             <p
               role="status"
-              className="flex min-h-72 items-center justify-center p-6 text-sm text-[#7b8873]"
+              className="flex h-116 items-center justify-center p-6 text-sm text-[#66776d] sm:h-150 xl:h-[min(70vh,760px)] xl:min-h-150"
             >
               {boundaryError ?? 'Loading farm boundaries…'}
             </p>
           )}
-          <div className="border-t border-[#e7ebe2] px-5 py-3">
+          <div className="border-t border-[#dfe5df] px-5 py-3">
             <MapLegend />
           </div>
         </section>
-        <IrrigationPlanSummary
-          operations={dashboard.todaysPlan}
-          plots={dashboard.plots}
-          timezone={dashboard.farm.timezone}
-        />
       </div>
+      <IrrigationPlanSummary
+        onSelectPlot={onSelectPlot}
+        disabled={disabled ?? false}
+        operations={dashboard.todaysPlan}
+        plots={dashboard.plots}
+        timezone={dashboard.farm.timezone}
+      />
       {weather}
-      <details className="border-t border-[#e2e8dd] pt-4 text-sm text-[#5c7154]">
+      <details
+        ref={plotList}
+        id={plotListId}
+        className="scroll-mt-5 border-t border-[#dfe5df] pt-4 text-sm text-[#5c7154]"
+      >
         <summary className="cursor-pointer font-medium">All plots</summary>
         <div className="mt-4">
           <PlotList
@@ -193,7 +188,7 @@ export function FarmOverviewPage() {
         </p>
         <button
           type="button"
-          className="w-fit rounded-lg border border-[#dce4dc] bg-white px-4 py-2 text-sm text-[#244636]"
+          className="w-fit rounded-lg border border-[#dce4dc] bg-white px-4 py-2 text-sm text-[#315f48]"
           onClick={() => {
             void context.refresh().catch(() => {});
           }}
@@ -222,7 +217,7 @@ export function FarmOverviewPage() {
           </p>
           <button
             type="button"
-            className="min-h-11 cursor-pointer rounded-lg border border-[#aac9a5] bg-[#f5faf4] px-4 py-2.5 font-semibold text-[#2d5a27] hover:bg-[#e8f5e6] disabled:cursor-wait disabled:opacity-65"
+            className="min-h-11 cursor-pointer rounded-lg border border-[#aac9a5] bg-[#f5f9f3] px-4 py-2.5 font-semibold text-[#315f48] hover:bg-[#e8f5e6] disabled:cursor-wait disabled:opacity-65"
             onClick={() => {
               void (
                 dashboard.error instanceof ApiError &&

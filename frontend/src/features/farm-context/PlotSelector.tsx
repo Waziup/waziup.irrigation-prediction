@@ -9,7 +9,7 @@ export function PlotSelector() {
       <label htmlFor={labelId}>Current plot</label>
       <div className="flex gap-2">
         <select
-          className="min-h-11 min-w-0 rounded-lg border border-gray-200 bg-white px-3 py-2 text-[#2d5a27] disabled:cursor-wait disabled:opacity-70 w-full"
+          className="min-h-11 min-w-0 rounded-lg border border-gray-200 bg-white px-3 py-2 text-[#315f48] disabled:cursor-wait disabled:opacity-70 w-full"
           id={labelId}
           value={context.currentPlot?.id ?? ''}
           disabled={context.status !== 'ready' || context.contextHeld}
@@ -33,7 +33,7 @@ export function PlotSelector() {
           ))}
         </select>
         <button
-          className="min-h-11 min-w-0 rounded-lg border border-gray-200 bg-white px-3 py-2 text-[#2d5a27] disabled:cursor-wait disabled:opacity-70"
+          className="min-h-11 min-w-0 rounded-lg border border-gray-200 bg-white px-3 py-2 text-[#315f48] disabled:cursor-wait disabled:opacity-70"
           type="button"
           disabled={
             context.contextHeld ||

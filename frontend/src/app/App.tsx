@@ -7,7 +7,7 @@ export function NotFoundPage() {
         The requested page is unavailable.
       </p>
       <Link
-        className="text-[#2d5a27] underline-offset-4 hover:underline"
+        className="text-[#315f48] underline-offset-4 hover:underline"
         to="/dashboard"
       >
         Return to farm overview

@@ -128,12 +128,12 @@ export function WeatherContent({
               </time>
             </h3>
             <p
-              className="mt-1 mb-2 text-base font-semibold tabular-nums text-[#253247]"
+              className="mt-1 mb-2 text-base font-semibold tabular-nums text-black"
               aria-label={`Temperature ${temperature}`}
             >
               {temperature}
             </p>
-            <dl className="grid gap-1 text-xs text-[#657d9b]">
+            <dl className="grid gap-1 text-xs text-[#66776d] [&_dd]:text-black">
               <div className="flex justify-center gap-1">
                 <dt>Rain total</dt>
                 <dd>{formatAmount(day.rainMm, 'mm')}</dd>
@@ -198,10 +198,10 @@ export function FarmWeather() {
     .map((day) => day.rainMm)
     .filter((v): v is number => v !== null);
   const selectClass =
-    'min-h-10 rounded-lg border border-[#d8e1d2] bg-white px-3 py-2 text-sm text-[#304b3b]';
+    'min-h-10 rounded-lg border border-[#dfe5df] bg-white px-3 py-2 text-sm text-[#263f30]';
   return (
     <section
-      className="min-w-0 rounded-xl border border-[#e0e6d9] bg-white p-4 sm:p-5"
+      className="min-w-0 rounded-xl border border-[#dfe5df] bg-white p-4 sm:p-5"
       aria-label="Farm weather"
     >
       <h2 className="mb-4 text-base font-bold text-[#253247]">
@@ -223,7 +223,7 @@ export function FarmWeather() {
             <option value="historical">History</option>
           </select>
         </label>
-        <span className="pb-2 text-sm text-[#53645a]">
+        <span className="pb-2 text-sm text-[#66776d]">
           {view === 'historical'
             ? 'Last 30 days'
             : daysLabel(rangeDays?.model, '5 days')}
@@ -236,7 +236,7 @@ export function FarmWeather() {
           </p>
         )}
       {weather.isError && !forecast?.available ? (
-        <p role="alert" className="text-sm text-[#53645a]">
+        <p role="alert" className="text-sm text-[#66776d]">
           Weather data could not be loaded.
         </p>
       ) : weather.isPending ||
@@ -244,13 +244,13 @@ export function FarmWeather() {
         (!forecast.available && forecast.loading) ? (
         <LoadingMessage message="Loading weather…" />
       ) : !forecast.available ? (
-        <p className="text-sm text-[#53645a]">
+        <p className="text-sm text-[#66776d]">
           {weatherMessage(forecast.reason)}
         </p>
       ) : (
         <>
           {view === 'historical' && (
-            <div className="mb-4 rounded-lg bg-[#f3f6ef] p-3 text-sm text-[#304b3b]">
+            <div className="mb-4 rounded-lg bg-[#f5f9f3] p-3 text-sm text-[#263f30]">
               Total rainfall:{' '}
               <strong>
                 {rains.length === values.length && rains.length

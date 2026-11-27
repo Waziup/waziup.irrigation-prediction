@@ -8,7 +8,7 @@ export function EmptyPlotOverview() {
         <EmptyValues labels={['Next action', 'Urgency', 'Threshold']} />
       </DataSection>
       <section>
-        <h2 className="mb-3 text-lg font-bold text-[#111827]">
+        <h2 className="mb-3 text-lg font-bold text-[#263f30]">
           Current readings
         </h2>
         <ReadingCards />

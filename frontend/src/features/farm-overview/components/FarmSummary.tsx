@@ -23,26 +23,24 @@ export function FarmSummary({
       ].map(([label, value]) => (
         <div
           key={label}
-          className="grid min-h-24 content-start gap-4 rounded-[13px] border border-[#e0e6d9] bg-white px-4 py-4"
+          className="grid min-h-24 content-start gap-4 rounded-2xl border border-[#dfe5df] bg-white px-4 py-4"
         >
-          <span className="text-[11px] font-bold uppercase tracking-wide text-[#64748b]">
+          <span className="text-[11px] font-bold uppercase tracking-wide text-[#66776d]">
             {label}
           </span>
-          <strong
-            className={`text-xl font-semibold ${label === 'Need attention' ? 'text-[#b45309]' : 'text-[#304b3b]'}`}
-          >
+          <strong className="text-xl font-semibold text-black">
             {value ?? '—'}
           </strong>
         </div>
       ))}
-      <div className="col-span-2 grid min-h-24 content-start gap-2 rounded-[13px] border border-[#e0e6d9] bg-white px-4 py-4 min-[600px]:col-span-1">
-        <span className="text-[11px] font-bold uppercase tracking-wide text-[#64748b]">
+      <div className="col-span-2 grid min-h-24 content-start gap-2 rounded-2xl border border-[#dfe5df] bg-white px-4 py-4 min-[600px]:col-span-1">
+        <span className="text-[11px] font-bold uppercase tracking-wide text-[#66776d]">
           Scheduled irrigations
         </span>
-        <strong className="text-xl font-semibold text-[#304b3b]">
+        <strong className="text-xl font-semibold text-black">
           {scheduled ?? '—'}
         </strong>
-        <small className="text-xs font-semibold text-[#64748b]">
+        <small className="text-xs font-semibold text-[#66776d]">
           <span className="sr-only">Planned water: </span>
           {summary ? formatAmount(summary.plannedWaterM3, 'm³', 2) : '—'}{' '}
           planned

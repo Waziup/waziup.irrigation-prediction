@@ -36,7 +36,7 @@ const cornerIcon = divIcon({
   iconAnchor: [9, 9],
 });
 const button =
-  'min-h-11 rounded-lg border border-[#cbd8ca] bg-white px-4 py-2 text-sm font-semibold text-[#2d5a27] hover:bg-[#edf5e9] disabled:opacity-40';
+  'min-h-11 rounded-lg border border-[#cbd8ca] bg-white px-4 py-2 text-sm font-semibold text-[#315f48] hover:bg-[#f5f9f3] disabled:opacity-40';
 function latLng(p: GeoJsonPosition): LatLngTuple {
   return [p[1], p[0]];
 }
@@ -450,7 +450,7 @@ export default function BoundaryEditor({
         <div
           role="group"
           aria-label="Boundary map view"
-          className="flex flex-wrap gap-1 rounded-xl border border-[#dce5d7] bg-white p-1"
+          className="flex flex-wrap gap-1 rounded-xl border border-[#dfe5df] bg-white p-1"
         >
           {(
             [
@@ -463,7 +463,7 @@ export default function BoundaryEditor({
               key={mode}
               type="button"
               aria-pressed={imagery === mode}
-              className="min-h-10 rounded-lg px-3 text-xs font-semibold text-[#52675b] aria-pressed:bg-[#315f48] aria-pressed:text-white"
+              className="min-h-10 rounded-lg px-3 text-xs font-semibold text-[#66776d] aria-pressed:bg-[#315f48] aria-pressed:text-white"
               onClick={() => {
                 if (mode === imagery && !tileError) return;
                 setImagery(mode);
@@ -476,7 +476,7 @@ export default function BoundaryEditor({
           ))}
         </div>
       </div>
-      <p className="text-sm text-[#53645a]" role="status">
+      <p className="text-sm text-[#66776d]" role="status">
         {drawing
           ? editingPoints
             ? 'Drag a corner, or select it and tap its new position. Tap a small dot between corners to add a point along a bend.'
@@ -493,7 +493,7 @@ export default function BoundaryEditor({
         </p>
       )}
       {imagery === 'boundaries' && (
-        <p role="status" className="text-xs text-[#78896e]">
+        <p role="status" className="text-xs text-[#66776d]">
           Boundaries only: no aerial or street imagery. Use saved outlines or
           known corner coordinates.
         </p>
@@ -657,7 +657,7 @@ export default function BoundaryEditor({
             )}
         </MapContainer>
       </div>
-      <p className="text-xs text-[#53645a]">
+      <p className="text-xs text-[#66776d]">
         {farm
           ? 'Dashed green: farm boundary · Gray: existing plots · Solid green: your draft. Corners near the farm edge snap to it.'
           : 'Solid green: your farm draft'}{' '}
@@ -674,7 +674,7 @@ export default function BoundaryEditor({
         </p>
       )}
       {drawing && (
-        <fieldset className="grid min-w-0 gap-3 rounded-xl border border-[#dce5d7] p-4 sm:grid-cols-[1fr_1fr_auto]">
+        <fieldset className="grid min-w-0 gap-3 rounded-xl border border-[#dfe5df] p-4 sm:grid-cols-[1fr_1fr_auto]">
           <legend className="px-1 text-sm font-semibold">
             {editingPoints
               ? 'Change a corner using coordinates'
@@ -722,7 +722,7 @@ export default function BoundaryEditor({
                 setError('');
               }}
             />
-            <span id={`${hintId}-longitude`} className="text-xs text-[#78896e]">
+            <span id={`${hintId}-longitude`} className="text-xs text-[#66776d]">
               {bounds
                 ? `Farm range: ${formatCoordinate(bounds.minLongitude)} to ${formatCoordinate(bounds.maxLongitude)}`
                 : '−180 to 180'}
@@ -750,7 +750,7 @@ export default function BoundaryEditor({
                 setError('');
               }}
             />
-            <span id={`${hintId}-latitude`} className="text-xs text-[#78896e]">
+            <span id={`${hintId}-latitude`} className="text-xs text-[#66776d]">
               {bounds
                 ? `Farm range: ${formatCoordinate(bounds.minLatitude)} to ${formatCoordinate(bounds.maxLatitude)}`
                 : '−89 to 89'}

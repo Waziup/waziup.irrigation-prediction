@@ -60,14 +60,14 @@ export function PlotRemoval({
   return (
     <section
       aria-label="Remove selected plot"
-      className="rounded-2xl border border-[#e0e0e0] bg-white p-6"
+      className="rounded-2xl border border-[#dfe5df] bg-white p-6"
     >
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <strong className="text-sm text-[#374151]">
             Remove {plot?.name ?? 'this plot'}
           </strong>
-          <p className="mt-1 text-xs text-[#64748b]">
+          <p className="mt-1 text-xs text-[#66776d]">
             This action applies only to the selected plot. Its local
             configuration will be archived.
           </p>

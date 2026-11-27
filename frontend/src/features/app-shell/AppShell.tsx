@@ -1,3 +1,5 @@
+import { ui } from '../../shared/ui';
+import { FarmAlerts } from '../farm-overview/components/FarmAlerts';
 import { FarmContext } from '../farm-context/FarmContext';
 import { PlotHeader } from '../plot-overview/components/PlotHeader';
 import { useContext, useEffect, useRef } from 'react';
@@ -37,10 +39,10 @@ export function AppShell({
     window.scrollTo(0, 0);
   }, [pathname]);
   return (
-    <div className="min-h-dvh bg-[#f7f8f3]">
+    <div className={ui.app}>
       <a
         href="#main-content"
-        className="fixed top-2 left-2 z-50 -translate-y-[200%] rounded-lg bg-white p-3 text-[#2d5a27] shadow-sm focus:translate-y-0"
+        className="fixed top-2 left-2 z-50 -translate-y-[200%] rounded-lg bg-white p-3 text-[#315f48] shadow-sm focus:translate-y-0"
         onClick={(event) => {
           event.preventDefault();
           main.current?.focus();
@@ -52,6 +54,7 @@ export function AppShell({
       <div className="min-w-0 md:ml-56">
         <Header
           title={title}
+          actions={context ? <FarmAlerts /> : undefined}
           onOpenNavigation={() => navigationDialog.current?.showModal()}
         />
         <main
@@ -78,14 +81,14 @@ export function AppShell({
                 <div className="flex gap-2">
                   <Link
                     to="/dashboard"
-                    className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs font-semibold text-[#345c3d]"
+                    className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs font-semibold text-[#315f48]"
                   >
                     ← Farm overview
                   </Link>
                   <Link
                     to="/settings"
                     aria-label="Edit plot settings"
-                    className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs font-semibold text-[#345c3d]"
+                    className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs font-semibold text-[#315f48]"
                   >
                     Plot settings
                   </Link>

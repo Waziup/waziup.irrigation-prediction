@@ -23,7 +23,7 @@ export function SensorSettingsForm({
   ];
   return (
     <div className="col-span-full grid gap-5">
-      <p className="text-xs text-[#7c8876]">
+      <p className="text-xs text-[#66776d]">
         Sensors assigned to other plots are hidden. Unassign and save them there
         first to move them to this plot.
       </p>

@@ -13,11 +13,11 @@ export function AlertSummary({
   const names = new Map(plots.map((plot) => [plot.plotId, plot.name]));
   return (
     <section
-      className="min-w-0 rounded-xl border border-[#e0e6d9] bg-white p-5"
+      className="min-w-0 rounded-xl border border-[#dfe5df] bg-white p-5"
       aria-labelledby="farm-alerts-title"
     >
       <h2
-        className="mb-3 text-sm font-semibold text-[#304b3b]"
+        className="mb-3 text-sm font-semibold text-[#263f30]"
         id="farm-alerts-title"
       >
         Active alerts{' '}
@@ -35,7 +35,7 @@ export function AlertSummary({
           ))}
         </ul>
       ) : (
-        <p className="text-xs leading-relaxed text-[#7c8876]">
+        <p className="text-xs leading-relaxed text-[#66776d]">
           No active alerts.
         </p>
       )}

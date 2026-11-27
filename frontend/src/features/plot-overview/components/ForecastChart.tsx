@@ -80,7 +80,7 @@ function CanvasChart({
           </p>
           <button
             type="button"
-            className="min-h-11 cursor-pointer rounded-lg border border-[#aac9a5] bg-[#f5faf4] px-4 py-2.5 font-semibold text-[#2d5a27] hover:bg-[#e8f5e6] disabled:cursor-wait disabled:opacity-65"
+            className="min-h-11 cursor-pointer rounded-lg border border-[#aac9a5] bg-[#f5f9f3] px-4 py-2.5 font-semibold text-[#315f48] hover:bg-[#e8f5e6] disabled:cursor-wait disabled:opacity-65"
             onClick={() => {
               setError(null);
               setLoaded(false);
@@ -172,10 +172,22 @@ export function ForecastChart({
       globalThis.removeEventListener('focus', refresh);
     };
   }, []);
-  const recent = useMemo(
-    () => chartWindow(old, forecast, 'recent', now, null, timezone),
-    [old, forecast, now, timezone],
-  );
+  const recent = useMemo(() => {
+    const current = chartWindow(old, forecast, 'recent', now, null, timezone);
+    if (current.history || forecast || !old) return current;
+    const latest = Math.max(
+      ...old.timestamps.map(Date.parse).filter((time) => time <= now),
+    );
+    return Number.isFinite(latest)
+      ? {
+          ...current,
+          history: selectChartRows(
+            old,
+            (time) => time <= latest && time >= latest - 7 * 86400000,
+          ),
+        }
+      : current;
+  }, [old, forecast, now, timezone]);
   const fullHistory = useMemo(
     () => selectChartRows(old, (time) => time <= now),
     [old, now],
@@ -228,20 +240,20 @@ export function ForecastChart({
   }
   return (
     <section
-      className="min-w-0 rounded-2xl border border-[#e0e0e0] bg-white p-4 shadow-[0_1px_2px_#00000014] sm:p-5 [&>h2]:mt-0 [&_details]:my-5 [&_summary]:cursor-pointer [&_summary]:py-2 [&_summary]:text-[#2d5a27]"
+      className="min-w-0 rounded-2xl border border-[#dce7ec] bg-white p-4 shadow-xs sm:p-5 [&>h2]:mt-0 [&_details]:my-5 [&_summary]:cursor-pointer [&_summary]:py-2 [&_summary]:text-[#315f48]"
       aria-labelledby="plot-chart-title"
     >
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h2
-          className="text-base font-bold text-[#111827]"
+          className="text-base font-bold text-[#263f30]"
           id="plot-chart-title"
         >
-          Prediction Chart
+          Sensor readings & forecast
         </h2>
         {customRange && (
           <button
             type="button"
-            className="min-h-11 rounded-md px-3 py-2 text-xs font-semibold text-[#2d5a27] hover:bg-[#f2f7f0]"
+            className="min-h-11 rounded-md px-3 py-2 text-xs font-semibold text-[#315f48] hover:bg-[#f5f9f3]"
             onClick={() => setCustomRange(null)}
           >
             Back to current
@@ -272,16 +284,16 @@ export function ForecastChart({
       )}
       {prediction.status !== 'loading' && old && !forecast && !incompatible && (
         <p className="my-3 leading-relaxed text-gray-600" role="status">
-          Forecast unavailable. Showing observations only.
+          Showing observed readings. Forecast values will appear when available.
         </p>
       )}
       {!configuration ? (
-        <div className="flex min-h-80 flex-col justify-between py-2 sm:min-h-110">
+        <div className="py-6">
           {history.status !== 'loading' && prediction.status !== 'loading' && (
             <p className="text-sm text-slate-600">
               {old || forecast
                 ? 'No readings in this period.'
-                : 'Chart data unavailable.'}
+                : 'No sensor readings or forecast values are available yet.'}
             </p>
           )}
         </div>

@@ -1,3 +1,4 @@
+import { ui } from '../../shared/ui';
 import { Brand } from '../../components/Brand';
 import { Icon } from '../../components/Icon';
 import {
@@ -33,10 +34,8 @@ import { SetupSaveError } from './setupActions';
 import type { GeoJsonPosition } from '../../domain/geometry';
 
 const BoundaryEditor = lazy(() => import('./components/BoundaryEditor'));
-const primary =
-  'min-h-11 rounded-lg bg-[#356b30] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#275323] disabled:opacity-45';
-const secondary =
-  'min-h-11 rounded-lg border border-[#cad6c6] bg-white px-5 py-2.5 text-sm font-semibold text-[#2d5a27] hover:bg-[#edf5e9] disabled:opacity-45';
+const primary = ui.primary;
+const secondary = ui.secondary;
 const allSteps = ['Farm boundary', 'Plot boundary', 'Review'] as const;
 
 export function FarmSetupPage({ mode = 'farm' }: { mode?: 'farm' | 'plot' }) {
@@ -48,23 +47,23 @@ export function FarmSetupPage({ mode = 'farm' }: { mode?: 'farm' | 'plot' }) {
     staleTime: 30_000,
   });
   return (
-    <div className="min-h-dvh bg-[#f7f8f3] px-4 py-5 text-[#243b29] sm:px-8 sm:py-7">
+    <div className={`${ui.app} px-4 py-5 sm:px-8 sm:py-7`}>
       <div className="mx-auto max-w-5xl">
-        <header className="mb-8 flex flex-wrap items-center justify-between gap-3 border-b border-[#e1e7dc] pb-5">
+        <header className="mb-8 flex flex-wrap items-center justify-between gap-3 border-b border-[#dfe5df] pb-5">
           <Link
             to="/dashboard"
-            className="text-xl font-semibold tracking-tight text-[#294b32] no-underline"
+            className="text-xl font-semibold tracking-tight text-[#315f48] no-underline"
           >
             <Brand />
           </Link>
           <div className="flex items-center gap-4">
-            <span className="text-sm text-[#53645a]">
+            <span className="text-sm text-[#66776d]">
               {mode === 'farm' ? 'Create your farm' : 'Add a plot'}
             </span>
             {mode === 'plot' && (
               <Link
                 to="/settings"
-                className="inline-flex min-h-10 items-center rounded-lg border border-[#d5dfcc] bg-white px-4 text-sm font-medium text-[#345c3d] no-underline hover:bg-[#f2f6ed]"
+                className="inline-flex min-h-10 items-center rounded-lg border border-[#dfe5df] bg-white px-4 text-sm font-medium text-[#315f48] no-underline hover:bg-[#f5f9f3]"
               >
                 Exit
               </Link>
@@ -86,7 +85,7 @@ export function FarmSetupPage({ mode = 'farm' }: { mode?: 'farm' | 'plot' }) {
             </p>
             <h1
               id="setup-error-title"
-              className="text-xl font-semibold tracking-tight text-[#294531]"
+              className="text-xl font-semibold tracking-tight text-[#263f30]"
             >
               We couldn’t load farm setup
             </h1>
@@ -161,7 +160,7 @@ function LeaveDialog({
         e.preventDefault();
         stay();
       }}
-      className="m-auto max-w-[calc(100%-2rem)] rounded-2xl bg-white p-6 text-[#243b29] shadow-xl backdrop:bg-black/35"
+      className="m-auto max-w-[calc(100%-2rem)] rounded-2xl bg-white p-6 text-[#263f30] shadow-xl backdrop:bg-black/35"
     >
       <h2 id="leave-title" className="text-xl font-bold">
         {busy ? 'Saving is still in progress' : 'Leave setup?'}
@@ -343,15 +342,15 @@ function SetupWizard({
     save.error instanceof SetupSaveError ? save.error.original : save.error;
   if (completed)
     return (
-      <section className="rounded-2xl border border-[#dce5d7] bg-white p-6 sm:p-8">
-        <p className="text-sm font-semibold text-[#548f3c]">
+      <section className="rounded-2xl border border-[#dfe5df] bg-white p-6 sm:p-8">
+        <p className="text-sm font-semibold text-[#315f48]">
           {mode === 'farm' ? 'Farm created' : 'Plot added'}
         </p>
         <h1 className="mt-2 text-2xl font-bold">Next, configure your plot</h1>
-        <p className="my-4 text-[#53645a]">
+        <p className="my-4 text-[#66776d]">
           {completed.state === 'complete' ? completed.farm.name : draft.name}
         </p>
-        <p className="mb-6 text-[#53645a]">
+        <p className="mb-6 text-[#66776d]">
           Set up sensors, soil and irrigation in Plot settings.
         </p>
         <div className="flex flex-wrap gap-3">
@@ -375,7 +374,7 @@ function SetupWizard({
   return (
     <>
       <div className="mb-6">
-        <p className="text-sm text-[#53645a]">
+        <p className="text-sm text-[#66776d]">
           Step {step + 1} of {steps.length}
         </p>
         <h1
@@ -390,14 +389,14 @@ function SetupWizard({
             <li
               key={name}
               aria-current={i === step ? 'step' : undefined}
-              className={`rounded-full px-3 py-1.5 text-xs ${i === step ? 'bg-[#356b30] text-white' : 'bg-[#e3ebde] text-[#53645a]'}`}
+              className={`rounded-full px-3 py-1.5 text-xs ${i === step ? 'bg-[#315f48] text-white' : 'bg-[#e3ebde] text-[#66776d]'}`}
             >
               {i + 1}. {name}
             </li>
           ))}
         </ol>
       </div>
-      <section className="rounded-2xl border border-[#dce5d7] bg-white p-5 shadow-sm sm:p-8">
+      <section className="rounded-2xl border border-[#dfe5df] bg-white p-5 shadow-sm sm:p-8">
         {storageUnavailable && (
           <p
             role="alert"
@@ -446,7 +445,7 @@ function SetupWizard({
                 </button>
               </div>
               {!center && (
-                <p className="text-sm text-[#53645a]">
+                <p className="text-sm text-[#66776d]">
                   Enter a reference location to position the map.
                 </p>
               )}
@@ -592,7 +591,7 @@ function SetupWizard({
           </div>
         )}
         {label === 'Review' && draft.plotGeometry && (
-          <p className="mt-4 text-xs text-[#53645a]">
+          <p className="mt-4 text-xs text-[#66776d]">
             Plot preview: {areaLabel(previewArea(draft.plotGeometry))} · Nothing
             is saved to your farm until you confirm.
           </p>

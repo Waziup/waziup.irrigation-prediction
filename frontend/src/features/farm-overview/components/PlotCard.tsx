@@ -37,17 +37,17 @@ export function PlotCard({
   const margin = unavailable ? null : plot.thresholdMarginCbar;
   return (
     <article
-      className={`grid min-w-0 items-center gap-3 rounded-xl border border-[#dce4ed] border-l-4 bg-white px-3.5 py-2.5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] ${selected ? 'border-l-[#2f7133]' : 'border-l-[#94a3b8]'}`}
+      className={`grid min-w-0 items-center gap-3 rounded-xl border border-[#dfe5df] border-l-4 bg-white px-3.5 py-2.5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] ${selected ? 'border-l-[#2f7133]' : 'border-l-[#94a3b8]'}`}
     >
       <div className="min-w-0">
-        <h3 className="text-sm font-semibold text-[#1f2937]">
+        <h3 className="text-sm font-semibold text-[#263f30]">
           {plot.name || 'Unnamed plot'}
         </h3>
-        <p className="mt-1 text-xs text-[#64748b]">
+        <p className="mt-1 text-xs text-[#66776d]">
           {plot.cropType ?? '—'} · {plot.growthStage ?? '—'}
         </p>
         {selected && <span className="sr-only">Selected plot</span>}
-        <p className="mt-1 text-xs text-[#64748b]">
+        <p className="mt-1 text-xs text-[#66776d]">
           {unavailable
             ? 'Condition unavailable'
             : conditions[plot.conditionStatus]}{' '}
@@ -55,10 +55,10 @@ export function PlotCard({
         </p>
       </div>
       <div>
-        <p className="text-sm font-semibold text-[#1f2937]">
+        <p className="text-sm font-semibold text-[#263f30]">
           {plot.nextAction}
         </p>
-        <p className="mt-1 text-xs text-[#64748b]">
+        <p className="mt-1 text-xs text-[#66776d]">
           {margin === null
             ? '—'
             : `${formatAmount(Math.abs(margin), 'cbar')} ${margin < 0 ? 'over threshold' : 'remaining'}`}{' '}
@@ -87,7 +87,7 @@ export function PlotCard({
           View plot →
         </button>
       </div>
-      <details className="col-span-full text-xs text-[#64748b]">
+      <details className="col-span-full text-xs text-[#66776d]">
         <summary className="w-fit cursor-pointer">Plot details</summary>
         <dl className="mt-3 grid gap-2 sm:grid-cols-2">
           <div>

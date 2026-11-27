@@ -41,11 +41,11 @@ export function TrainingControls({
     startPending;
   return (
     <section
-      className="flex min-w-0 flex-col gap-5 rounded-2xl border border-[#e0e0e0] bg-white p-6 sm:flex-row sm:items-center sm:justify-between [&_p]:text-xs"
+      className="flex min-w-0 flex-col gap-5 rounded-2xl border border-[#dfe5df] bg-white p-6 sm:flex-row sm:items-center sm:justify-between [&_p]:text-xs"
       aria-labelledby="settings-training-heading"
     >
       <div className="min-w-0">
-        <span className="mb-2 block text-[11px] font-extrabold uppercase tracking-widest text-[#367442]">
+        <span className="mb-2 block text-[11px] font-extrabold uppercase tracking-widest text-[#315f48]">
           Model training
         </span>
         <h2
@@ -107,7 +107,7 @@ export function TrainingControls({
       <div className="flex shrink-0 flex-wrap gap-3">
         {!finished && (
           <button
-            className="min-h-11 cursor-pointer rounded-md border border-[#365e46] px-4 py-2.5 disabled:cursor-default disabled:opacity-55 bg-[#f2f7f0] text-[#153e27] hover:bg-[#e8f5e6]"
+            className="min-h-11 cursor-pointer rounded-md border border-[#365e46] px-4 py-2.5 disabled:cursor-default disabled:opacity-55 bg-[#f5f9f3] text-[#315f48] hover:bg-[#e8f5e6]"
             type="button"
             disabled={!!unavailable}
             onClick={onStart}
@@ -123,7 +123,7 @@ export function TrainingControls({
         )}
         {(error || startError) && (
           <button
-            className="min-h-11 cursor-pointer rounded-md border border-[#365e46] px-4 py-2.5 disabled:cursor-default disabled:opacity-55 bg-[#f2f7f0] text-[#153e27] hover:bg-[#e8f5e6]"
+            className="min-h-11 cursor-pointer rounded-md border border-[#365e46] px-4 py-2.5 disabled:cursor-default disabled:opacity-55 bg-[#f5f9f3] text-[#315f48] hover:bg-[#e8f5e6]"
             type="button"
             disabled={loading || startPending}
             onClick={onRetry}

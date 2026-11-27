@@ -114,7 +114,7 @@ export function PumpControls({
       className={
         embedded
           ? 'min-w-0'
-          : 'mb-6 rounded-xl border border-[#e0e6d9] bg-white px-5 py-4'
+          : 'mb-6 rounded-xl border border-[#dfe5df] bg-white px-5 py-4'
       }
     >
       <div
@@ -128,7 +128,7 @@ export function PumpControls({
         <div className="flex flex-wrap items-center gap-3">
           <label
             htmlFor={`pump-amount-${plotId}`}
-            className="text-sm text-[#53645a]"
+            className="text-sm text-[#66776d]"
           >
             Irrigation amount
           </label>
@@ -200,7 +200,7 @@ export function PumpControls({
         </div>
       </div>
       {status.isError && (
-        <p className="mt-3 text-xs text-[#53645a]">
+        <p className="mt-3 text-xs text-[#66776d]">
           Pump controls could not be loaded.{' '}
           <button
             type="button"
@@ -212,17 +212,17 @@ export function PumpControls({
         </p>
       )}
       {data && !configured && (
-        <p className="mt-3 text-xs text-[#53645a]">
+        <p className="mt-3 text-xs text-[#66776d]">
           Select an irrigation actuator in Plot settings to use these controls.
         </p>
       )}
       {configured && data?.mode !== 'manual' && (
-        <p className="mt-3 text-xs text-[#53645a]">
+        <p className="mt-3 text-xs text-[#66776d]">
           Select Semi-Auto to start irrigation yourself. OFF remains available.
         </p>
       )}
       {data?.busy && (
-        <p className="mt-3 text-xs text-[#53645a]">
+        <p className="mt-3 text-xs text-[#66776d]">
           An irrigation request is active or awaiting delivery confirmation.
         </p>
       )}
@@ -232,7 +232,7 @@ export function PumpControls({
           className={
             message === 'Done'
               ? 'mt-3 text-sm font-semibold text-[#287b53]'
-              : 'mt-3 text-xs text-[#53645a]'
+              : 'mt-3 text-xs text-[#66776d]'
           }
         >
           {message}

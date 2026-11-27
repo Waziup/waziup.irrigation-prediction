@@ -26,7 +26,7 @@ export function BoundaryPreview({
       )
       .join(' ');
   return (
-    <figure className="overflow-hidden rounded-xl border border-[#dce5d7] bg-[#edf3e8] sm:col-span-2">
+    <figure className="overflow-hidden rounded-xl border border-[#dfe5df] bg-[#edf3e8] sm:col-span-2">
       <svg
         viewBox="0 0 520 260"
         role="img"
@@ -45,7 +45,7 @@ export function BoundaryPreview({
           strokeWidth="2"
         />
       </svg>
-      <figcaption className="px-4 pb-3 text-xs text-[#53645a]">
+      <figcaption className="px-4 pb-3 text-xs text-[#66776d]">
         Dashed outline: farm · Filled outline: your plot
       </figcaption>
     </figure>

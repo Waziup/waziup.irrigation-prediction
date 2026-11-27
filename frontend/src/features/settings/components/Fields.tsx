@@ -1,3 +1,4 @@
+import { colorRoles, type ColorRole } from '../../../shared/colors';
 import { HelpTooltip } from '../../../components/HelpTooltip';
 import { useContext, useId, useState } from 'react';
 import { SettingsDataContext } from '../settingsDataContext';
@@ -44,19 +45,19 @@ export function Field({
       : value;
   return (
     <div
-      className={`flex min-w-0 flex-col gap-1.5 [&>label]:text-xs [&>label]:font-bold [&>label]:uppercase [&>label]:tracking-wide [&>label]:text-[#374151] ${className ?? ''}`}
+      className={`flex min-w-0 flex-col gap-1.5 [&>label]:text-xs [&>label]:font-semibold [&>label]:uppercase [&>label]:text-[#374151] ${className ?? ''}`}
     >
       <div className="flex items-start justify-between gap-2">
         <label
           htmlFor={id}
-          className="text-xs font-bold uppercase tracking-wide text-[#374151]"
+          className="text-xs font-semibold uppercase text-[#374151]"
         >
           {label}
         </label>
         {help && <HelpTooltip label={label} text={help} id={`${id}-tooltip`} />}
       </div>
       <input
-        className="min-h-11 w-full min-w-0 rounded-lg border border-[#d8dee8] bg-white px-3.5 py-2.5 text-sm text-[#1f2937] aria-invalid:border-[#a92323] disabled:bg-[#f9fafb]"
+        className="min-h-11 w-full min-w-0 rounded-lg border border-[#829186] bg-white px-3.5 py-2.5 text-sm text-[#263f30] aria-invalid:border-[#a92323] disabled:bg-[#f9fafb]"
         id={id}
         type={type}
         disabled={disabled}
@@ -78,7 +79,7 @@ export function Field({
       {(error || hint) && (
         <p
           id={`${id}-help`}
-          className={error ? 'text-[#a92323]' : 'm-0 text-sm text-[#53645a]'}
+          className={error ? 'text-[#a92323]' : 'm-0 text-sm text-[#66776d]'}
         >
           {error ?? hint}
         </p>
@@ -115,18 +116,18 @@ export function SelectField({
     (v) => !displayOptions.some((o) => o[0] === v),
   );
   return (
-    <div className="flex min-w-0 flex-col gap-1.5 [&>label]:text-xs [&>label]:font-bold [&>label]:uppercase [&>label]:tracking-wide [&>label]:text-[#374151]">
+    <div className="flex min-w-0 flex-col gap-1.5 [&>label]:text-xs [&>label]:font-semibold [&>label]:uppercase [&>label]:text-[#374151]">
       <div className="flex items-start justify-between gap-2">
         <label
           htmlFor={id}
-          className="text-xs font-bold uppercase tracking-wide text-[#374151]"
+          className="text-xs font-semibold uppercase text-[#374151]"
         >
           {label}
         </label>
         {help && <HelpTooltip label={label} text={help} id={`${id}-help`} />}
       </div>
       <select
-        className="min-h-11 w-full min-w-0 rounded-lg border border-[#d8dee8] bg-white px-3.5 py-2.5 text-sm text-[#1f2937] aria-invalid:border-[#a92323] disabled:bg-[#f9fafb] **:text-gray-800 [&[multiple]]:min-h-36"
+        className="min-h-11 w-full min-w-0 rounded-lg border border-[#829186] bg-white px-3.5 py-2.5 text-sm text-[#263f30] aria-invalid:border-[#a92323] disabled:bg-[#f9fafb] **:text-gray-800 [&[multiple]]:min-h-36"
         id={id}
         value={displayValue}
         multiple={multiple}
@@ -165,21 +166,26 @@ export function SettingsSection({
   children,
   disabled = false,
   footer,
+  tone = 'neutral',
 }: {
   title: string;
   dirty: boolean;
   children: ReactNode;
   disabled?: boolean;
   footer?: ReactNode;
+  tone?: ColorRole;
 }) {
   const id = useId();
   return (
     <section
-      className="min-w-0 rounded-2xl border border-[#e0e0e0] bg-white p-5 shadow-[0_2px_8px_#00000014] sm:p-6 [&>h2]:mt-0 [&_p]:text-xs [&_p]:leading-relaxed"
+      className={`min-w-0 rounded-2xl border ${colorRoles.neutral.panel} p-5 shadow-xs sm:p-6 [&>h2]:mt-0 [&_p]:text-xs [&_p]:leading-relaxed`}
       aria-labelledby={id}
     >
       <div className="mb-5 flex flex-wrap items-baseline justify-between gap-3 [&>span]:text-sm [&>span]:text-[#795018]">
-        <h2 className="text-base font-bold text-[#333333]" id={id}>
+        <h2
+          className={`text-base font-bold ${colorRoles[tone].heading}`}
+          id={id}
+        >
           {title}
         </h2>
         {dirty && <span>Unsaved changes</span>}

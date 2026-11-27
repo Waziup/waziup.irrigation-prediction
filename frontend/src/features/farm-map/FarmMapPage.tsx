@@ -20,7 +20,7 @@ export function PlotDetails({ plot }: { plot: FarmMapPlot }) {
   const presentation = mapStatuses[mapStatus(plot)];
   return (
     <section aria-label={`${plot.name} details`} className="min-w-0">
-      <h3 className="text-sm font-semibold text-[#304b3b]">{plot.name}</h3>
+      <h3 className="text-sm font-semibold text-[#263f30]">{plot.name}</h3>
       <p className="mt-1 text-xs text-[#89947e]">
         {plot.cropType ?? 'Crop unavailable'} ·{' '}
         {(plot.areaM2 / 10000).toLocaleString(undefined, {
@@ -28,7 +28,7 @@ export function PlotDetails({ plot }: { plot: FarmMapPlot }) {
         })}{' '}
         ha
       </p>
-      <p className="mt-4 flex w-fit items-center gap-1.5 rounded-md border border-[#e5eadd] bg-[#fafbf7] px-2 py-1 text-[11px] font-medium text-[#66735d]">
+      <p className="mt-4 flex w-fit items-center gap-1.5 rounded-md border border-[#dfe5df] bg-[#fafbf7] px-2 py-1 text-[11px] font-medium text-[#66735d]">
         <span
           aria-hidden="true"
           className={`size-1.5 rounded-full ${presentation.dot}`}
@@ -45,7 +45,7 @@ export function PlotDetails({ plot }: { plot: FarmMapPlot }) {
       )}
       <dl className="mt-5 grid gap-4 text-xs">
         <div>
-          <dt className="text-[#64748b]">Soil tension</dt>
+          <dt className="text-[#66776d]">Soil tension</dt>
           <dd>
             {plot.dataState === 'fresh' && plot.tensionCbar !== null
               ? `${plot.tensionCbar} cbar`
@@ -53,7 +53,7 @@ export function PlotDetails({ plot }: { plot: FarmMapPlot }) {
           </dd>
         </div>
         <div>
-          <dt className="text-[#64748b]">
+          <dt className="text-[#66776d]">
             Recommended action
             {plot.dataState === 'stale' ? ' (last known)' : ''}
           </dt>
@@ -64,7 +64,7 @@ export function PlotDetails({ plot }: { plot: FarmMapPlot }) {
           </dd>
         </div>
         <div>
-          <dt className="text-[#64748b]">Irrigation</dt>
+          <dt className="text-[#66776d]">Irrigation</dt>
           <dd>
             {plot.dataState !== 'fresh'
               ? 'Current status unavailable'
@@ -160,36 +160,36 @@ export function FarmMapContent({
           </button>
         )}
       </header>
-      <div className="grid grid-cols-3 divide-x divide-[#e4e9df] rounded-2xl border border-[#e4e9df] bg-white py-4 sm:py-5">
+      <div className="grid grid-cols-3 divide-x divide-[#e4e9df] rounded-2xl border border-[#dfe5df] bg-white py-4 sm:py-5">
         <div className="px-4 sm:px-6">
-          <p className="text-[11px] font-medium text-[#7c8975] sm:text-xs">
+          <p className="text-[11px] font-medium text-[#66776d] sm:text-xs">
             Needing attention
           </p>
           <p className="mt-1.5 text-2xl font-semibold tracking-tight text-[#b35d37]">
             {data.summary.plotsNeedingAttention}
-            <span className="ml-1.5 text-xs font-normal text-[#899480]">
+            <span className="ml-1.5 text-xs font-normal text-[#66776d]">
               plots
             </span>
           </p>
         </div>
         <div className="px-4 sm:px-6">
-          <p className="text-[11px] font-medium text-[#7c8975] sm:text-xs">
+          <p className="text-[11px] font-medium text-[#66776d] sm:text-xs">
             No irrigation needed
           </p>
           <p className="mt-1.5 text-2xl font-semibold tracking-tight text-[#356044]">
             {healthy}
-            <span className="ml-1.5 text-xs font-normal text-[#899480]">
+            <span className="ml-1.5 text-xs font-normal text-[#66776d]">
               of {data.plots.length}
             </span>
           </p>
         </div>
         <div className="px-4 sm:px-6">
-          <p className="text-[11px] font-medium text-[#7c8975] sm:text-xs">
+          <p className="text-[11px] font-medium text-[#66776d] sm:text-xs">
             Current irrigation plan
           </p>
-          <p className="mt-1.5 text-2xl font-semibold tracking-tight text-[#304b3b]">
+          <p className="mt-1.5 text-2xl font-semibold tracking-tight text-[#263f30]">
             {data.summary.plannedWaterM3.toLocaleString()}
-            <span className="ml-1.5 text-xs font-normal text-[#899480]">
+            <span className="ml-1.5 text-xs font-normal text-[#66776d]">
               m³
             </span>
           </p>
@@ -204,7 +204,7 @@ export function FarmMapContent({
           unavailable irrigation data. Their boundaries remain visible.
         </p>
       )}
-      <div className="grid overflow-hidden rounded-2xl border border-[#dde5d8] bg-white shadow-sm shadow-[#243d2d]/3 xl:grid-cols-[minmax(0,1fr)_300px] min-[1500px]:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid overflow-hidden rounded-2xl border border-[#dfe5df] bg-white shadow-sm shadow-[#243d2d]/3 xl:grid-cols-[minmax(0,1fr)_300px] min-[1500px]:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0">
           <FarmMap
             data={data}
@@ -220,11 +220,11 @@ export function FarmMapContent({
           </div>
         </div>
         <aside
-          className="min-w-0 border-t border-[#e4e9df] xl:border-t-0 xl:border-l"
+          className="min-w-0 border-t border-[#dfe5df] xl:border-t-0 xl:border-l"
           aria-label="Plot explorer"
         >
           <div className="flex items-center justify-between border-b border-[#edf0e9] px-5 py-4">
-            <h3 className="text-sm font-semibold text-[#304b3b]">Your plots</h3>
+            <h3 className="text-sm font-semibold text-[#263f30]">Your plots</h3>
             <span className="rounded-md bg-[#f1f5ed] px-2 py-0.5 text-xs font-medium text-[#75836b]">
               {data.plots.length}
             </span>
@@ -236,7 +236,7 @@ export function FarmMapContent({
             {data.plots.map((p) => (
               <div
                 key={p.plotId}
-                className={`border-l-2 transition ${plot?.plotId === p.plotId ? 'border-l-[#416c48] bg-[#f4f7ef]' : 'border-l-transparent hover:bg-[#fafbf7]'}`}
+                className={`border-l-2 transition ${plot?.plotId === p.plotId ? 'border-l-[#416c48] bg-[#f5f9f3]' : 'border-l-transparent hover:bg-[#fafbf7]'}`}
               >
                 <button
                   type="button"
@@ -261,7 +261,7 @@ export function FarmMapContent({
                     </svg>
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-semibold text-[#304b3b]">
+                    <span className="block text-sm font-semibold text-[#263f30]">
                       {p.name}
                     </span>
                     <span className="mt-1 flex items-center gap-1.5 text-[11px] text-[#7b8772]">
@@ -281,7 +281,7 @@ export function FarmMapContent({
           </section>
           {plot && (
             <div
-              className="border-t border-[#e4e9df] px-5 py-5"
+              className="border-t border-[#dfe5df] px-5 py-5"
               aria-live="polite"
             >
               <PlotDetails plot={plot} />
@@ -312,7 +312,7 @@ export function FarmMapContent({
                 {onEditBoundary && (
                   <button
                     type="button"
-                    className="min-h-10 rounded-lg text-xs font-medium text-[#7a8a71] hover:bg-[#f4f7ef] disabled:opacity-45"
+                    className="min-h-10 rounded-lg text-xs font-medium text-[#7a8a71] hover:bg-[#f5f9f3] disabled:opacity-45"
                     disabled={disabled}
                     onClick={() =>
                       onEditBoundary({ entity: 'plot', plotId: plot.plotId })

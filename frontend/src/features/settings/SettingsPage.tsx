@@ -6,7 +6,7 @@ import { EmptyPlotSettings } from './components/EmptyPlotSettings';
 import { PlotSettingsSections } from './components/PlotSettingsSections';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Link, useBeforeUnload, useBlocker } from 'react-router';
+import { Link, useBeforeUnload, useBlocker, useNavigate } from 'react-router';
 import { ApiError } from '../../api/errors';
 import { sensorApi } from '../../api/sensorApi';
 import type { FieldErrors } from '../../domain/api';
@@ -55,17 +55,17 @@ function PlotSettingsLoader({ plotId }: { plotId: string }) {
         <FarmManagement />
         <section
           aria-label="Plot settings unavailable"
-          className="rounded-xl border border-[#e0e6d9] bg-white p-5"
+          className="rounded-xl border border-[#dfe5df] bg-white p-5"
         >
-          <h2 className="text-sm font-semibold text-[#304b3b]">
+          <h2 className="text-sm font-semibold text-[#263f30]">
             Plot settings couldn’t be loaded
           </h2>
-          <p className="mt-2 text-sm text-[#7b8873]">
+          <p className="mt-2 text-sm text-[#66776d]">
             Try again to edit this plot’s configuration. Boundary management is
             still available above.
           </p>
           <button
-            className="mt-4 min-h-10 rounded-lg border border-[#d5dfcc] px-4 py-2 text-sm font-medium text-[#345c3c] hover:bg-[#f4f7ef]"
+            className="mt-4 min-h-10 rounded-lg border border-[#dfe5df] px-4 py-2 text-sm font-medium text-[#315f48] hover:bg-[#f5f9f3]"
             type="button"
             onClick={() => {
               void query.refetch();
@@ -94,6 +94,7 @@ function SettingsEditor({
   reload: () => void;
 }) {
   const context = useFarmContext();
+  const navigate = useNavigate();
   const holdContext = context.holdContext;
   const [managing, setManaging] = useState(false);
   const holdRelease = useRef<(() => void) | undefined>(undefined);
@@ -237,7 +238,8 @@ function SettingsEditor({
       />
       <SettingsWorkspace
         name={plot.name}
-        farmName={context.farm?.name}
+        onOpenPlot={() => navigate('/plot')}
+        openingDisabled={pending || managing}
         dirty={dirty}
       >
         <form
@@ -251,7 +253,7 @@ function SettingsEditor({
           <div
             ref={summary}
             tabIndex={-1}
-            className="empty:hidden focus:outline-2 focus:outline-[#365e46]"
+            className="empty:hidden focus:outline-2 focus:outline-[#315f48]"
             aria-live="polite"
           >
             {Object.keys(errors).some(
@@ -298,7 +300,7 @@ function SettingsEditor({
                   {' '}
                   <div className="flex flex-wrap gap-3">
                     <button
-                      className="min-h-11 cursor-pointer rounded-md border border-[#365e46] px-4 py-2.5 disabled:cursor-default disabled:opacity-55 bg-[#24583c] text-white hover:bg-[#153e27]"
+                      className="min-h-11 cursor-pointer rounded-md border border-[#365e46] px-4 py-2.5 disabled:cursor-default disabled:opacity-55 bg-[#315f48] text-white hover:bg-[#244b37]"
                       type="submit"
                       disabled={
                         pending ||
@@ -314,13 +316,13 @@ function SettingsEditor({
                     </button>
                     <Link
                       to="/dashboard"
-                      className="inline-flex min-h-11 items-center rounded-lg border border-[#d8dee8] px-4 py-2 text-sm text-[#374151]"
+                      className="inline-flex min-h-11 items-center rounded-lg border border-[#dfe5df] px-4 py-2 text-sm text-[#374151]"
                     >
                       Cancel
                     </Link>
                     {requiresReload && (
                       <button
-                        className="min-h-11 cursor-pointer rounded-md border border-[#365e46] px-4 py-2.5 disabled:cursor-default disabled:opacity-55 bg-[#f2f7f0] text-[#153e27] hover:bg-[#e8f5e6]"
+                        className="min-h-11 cursor-pointer rounded-md border border-[#365e46] px-4 py-2.5 disabled:cursor-default disabled:opacity-55 bg-[#f5f9f3] text-[#315f48] hover:bg-[#e8f5e6]"
                         type="button"
                         disabled={pending}
                         onClick={discardAndReload}

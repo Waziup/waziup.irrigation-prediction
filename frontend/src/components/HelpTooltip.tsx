@@ -74,7 +74,7 @@ export function HelpTooltip({
         aria-label={`Help for ${label}`}
         aria-describedby={descriptionId}
         aria-expanded={open}
-        className="flex size-6 cursor-pointer items-center justify-center rounded-full border border-[#a8b4c4] bg-white text-xs font-semibold tracking-normal text-[#52627a] normal-case hover:bg-[#f3f7f2] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#315f48]"
+        className="flex size-6 cursor-pointer items-center justify-center rounded-full border border-[#a8b4c4] bg-white text-xs font-semibold tracking-normal text-[#66776d] normal-case hover:bg-[#f5f9f3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#315f48]"
         onClick={(event) => event.stopPropagation()}
       >
         ?
@@ -88,7 +88,7 @@ export function HelpTooltip({
         popover="auto"
         role="tooltip"
         onToggle={(event) => handleToggle(event.newState === 'open')}
-        className={`fixed inset-auto top-[var(--help-top)] left-[var(--help-left)] z-[100] m-0 max-h-[calc(100dvh-2rem)] w-72 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-lg border border-[#d8dee8] bg-white p-3 text-left text-xs font-normal leading-relaxed tracking-normal text-[#374151] normal-case shadow-lg ${open && position ? 'visible' : 'invisible'}`}
+        className={`fixed inset-auto top-[var(--help-top)] left-[var(--help-left)] z-[100] m-0 max-h-[calc(100dvh-2rem)] w-72 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-lg border border-[#dfe5df] bg-white p-3 text-left text-xs font-normal leading-relaxed tracking-normal text-[#374151] normal-case shadow-lg ${open && position ? 'visible' : 'invisible'}`}
         // Runtime coordinates are measured pixels; all visual styling uses Tailwind.
         // eslint-disable-next-line no-restricted-syntax
         style={
