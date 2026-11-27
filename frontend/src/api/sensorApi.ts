@@ -11,6 +11,7 @@ import {
   array,
   boolean,
   id,
+  invalid,
   jsonObject,
   jsonValue,
   measurement,
@@ -79,8 +80,19 @@ export const sensorApi = {
       return apiClient.json('getAvailableDevices', parseDevices, scopedOptions);
     }
   },
-  getCurrentReadings: (options?: RequestOptions): Promise<SensorReadings> =>
-    readWithUnavailable('getValuesForDashboard', parseReadings, options),
+  getCurrentReadings: (
+    options?: RequestOptions,
+    plotId?: string,
+  ): Promise<SensorReadings> =>
+    readWithUnavailable(
+      'getValuesForDashboard',
+      (value) => {
+        if (plotId && object(value).plot_id !== plotId)
+          invalid('plot_id', 'the requested plot');
+        return parseReadings(value);
+      },
+      { ...options, ...(plotId ? { query: { plot_id: plotId } } : {}) },
+    ),
   getLegacyIrrigationConfiguration(
     options?: RequestOptions,
   ): Promise<LegacyIrrigationConfiguration> {

@@ -39,6 +39,7 @@ export function parsePhenology(value: unknown): PhenologySummary {
     currentGdd: nullable(d.current_gdd, number),
     kcToday: nullable(d.kc_today, number),
     etcForecastMm: nullable(d.etc_forecast_mm, number),
+    et0TodayMm: nullable(d.et0_today_mm, number),
     etcTodayMm: nullable(d.etc_today_mm, number),
     growthReason: nullable(d.growth_reason, string),
     waterDemand:

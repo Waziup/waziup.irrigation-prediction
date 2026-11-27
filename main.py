@@ -2092,7 +2092,10 @@ usock.routerPOST('/api/saveBoundary', saveBoundary)
 
 
 def getValuesForDashboard(url, body):
-    currentPlot = plot_manager.getCurrentPlot()
+    currentPlot, requested_id = _training_request_plot(url)
+    if currentPlot is None:
+        return 404, _json_bytes({"available": False, "reason": "Unknown plot_id",
+                                 "plot_id": requested_id}), []
     # Load config, to get latest changes
     currentPlot.config = currentPlot.read_config()
 
@@ -2100,7 +2103,7 @@ def getValuesForDashboard(url, body):
         _trace_event("sensors.readings.unavailable", currentPlot,
                      reason="sensor_selection_incomplete")
         update_sensor_registry_status(currentPlot, online=False)
-        response_data = {"available": False}
+        response_data = {"available": False, "plot_id": requested_id}
         currentPlot.dashboard_snapshot = response_data
         status_code = 404
 
@@ -2224,6 +2227,7 @@ def getValuesForDashboard(url, body):
         temperature_average=dashboard_data.get("temp_average"),
     )
 
+    dashboard_data["plot_id"] = requested_id
     return 200, bytes(json.dumps(dashboard_data), "utf8"), []
 
 
@@ -2273,7 +2277,7 @@ def getHistoricalChartData(url, body):
         # f_data_moisture = [item for sublist in f_data_moisture for item in sublist]
 
         # Make sure that the data is not empty
-        if not f_data_moisture or not f_data_temp:
+        if not f_data_moisture:
             response_data = {"available": False}
             currentPlot.sensor_snapshot = response_data
             status_code = 404
@@ -2304,20 +2308,28 @@ def getHistoricalChartData(url, body):
         plot_timezone = TimeUtils.for_plot(currentPlot)
         f_data_time, f_data_moisture = group_sensor_data(
             data_moisture, timezone_name=plot_timezone)
-        f_data_time, f_data_temp = group_sensor_data(
-            data_temp, timezone_name=plot_timezone)
+        if any(data_temp):
+            temp_times, temp_values = group_sensor_data(
+                data_temp, timezone_name=plot_timezone)
+            temperature_by_time = dict(zip(temp_times, temp_values))
+            f_data_temp = [temperature_by_time.get(time) for time in f_data_time]
+        else:
+            f_data_temp = [None] * len(f_data_time)
 
         # extract series from key value pairs
         # f_data_time = extract_and_format(data_moisture, "time", "str")
         # f_data_moisture = extract_and_format(data_moisture, "value", "float")
         # f_data_temp = extract_and_format(data_temp, "value", "float")
 
-        if not data_moisture or not data_temp:
+        if not f_data_time or not f_data_moisture:
             response_data = {"available": False}
             currentPlot.sensor_snapshot = response_data
             status_code = 404
 
             return status_code, bytes(json.dumps(response_data), "utf8"), []
+
+    if len(f_data_temp) != len(f_data_time):
+        f_data_temp = [None] * len(f_data_time)
 
     # Create the chart_data dictionary
     static_threshold = getattr(
@@ -3204,6 +3216,7 @@ def _compute_phenology_summary(url, body):
         "plot_id": currentPlot.stable_id,
         "kc_today": independent_growth["kc_today"],
         "etc_forecast_mm": independent_growth["etc_forecast_mm"],
+        "et0_today_mm": independent_growth.get("et0_today_mm"),
         "etc_today_mm": independent_growth["etc_today_mm"],
         "growth_reason": independent_growth["growth_reason"],
         "water_demand": independent_growth["water_demand"],
