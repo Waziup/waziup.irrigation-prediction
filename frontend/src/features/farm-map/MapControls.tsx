@@ -1,6 +1,6 @@
 export type Imagery = 'illustrated' | 'light' | 'satellite';
 export const mapButton =
-  'inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-[#dce4dc] bg-white px-3.5 py-2 text-sm font-medium text-[#244636] transition hover:border-[#a6bda9] hover:bg-[#f3f7f2] disabled:cursor-not-allowed disabled:opacity-45';
+  'inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-[#dce4dc] bg-white px-3.5 py-2 text-sm font-medium text-[#315f48] transition hover:border-[#a6bda9] hover:bg-[#f5f9f3] disabled:cursor-not-allowed disabled:opacity-45';
 export function MapControls({
   imagery,
   onImagery,
@@ -21,7 +21,7 @@ export function MapControls({
           aria-label="Show street map"
           aria-pressed={imagery === 'light'}
           onClick={() => onImagery('light')}
-          className="min-h-10 rounded-lg px-4 text-xs font-semibold text-[#52675b] transition aria-pressed:bg-[#203f30] aria-pressed:text-white"
+          className="min-h-10 rounded-lg px-4 text-xs font-semibold text-[#66776d] transition aria-pressed:bg-[#203f30] aria-pressed:text-white"
         >
           Map
         </button>
@@ -30,7 +30,7 @@ export function MapControls({
           aria-label="Use illustrated map"
           aria-pressed={imagery === 'illustrated'}
           onClick={() => onImagery('illustrated')}
-          className="min-h-10 rounded-lg px-4 text-xs font-semibold text-[#52675b] transition aria-pressed:bg-[#203f30] aria-pressed:text-white"
+          className="min-h-10 rounded-lg px-4 text-xs font-semibold text-[#66776d] transition aria-pressed:bg-[#203f30] aria-pressed:text-white"
         >
           Boundaries
         </button>
@@ -39,14 +39,14 @@ export function MapControls({
           aria-label="Show satellite map"
           aria-pressed={imagery === 'satellite'}
           onClick={() => onImagery('satellite')}
-          className="min-h-10 rounded-lg px-3 text-xs font-semibold text-[#52675b] transition aria-pressed:bg-[#203f30] aria-pressed:text-white"
+          className="min-h-10 rounded-lg px-3 text-xs font-semibold text-[#66776d] transition aria-pressed:bg-[#203f30] aria-pressed:text-white"
         >
           Satellite
         </button>
       </div>
       <button
         type="button"
-        className="hidden size-12 sm:flex items-center justify-center rounded-xl border border-white/70 bg-white/95 text-[#244636] shadow-lg shadow-[#183424]/10 hover:bg-white"
+        className="hidden size-12 sm:flex items-center justify-center rounded-xl border border-white/70 bg-white/95 text-[#315f48] shadow-lg shadow-[#183424]/10 hover:bg-white"
         aria-label="Show whole farm"
         title="Show whole farm"
         onClick={onFit}

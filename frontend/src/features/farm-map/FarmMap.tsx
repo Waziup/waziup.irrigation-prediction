@@ -104,9 +104,11 @@ export function FarmMap({
   selected,
   onInspect,
   compact = false,
+  showPlotPreview = false,
 }: {
   data: FarmMapData;
   compact?: boolean;
+  showPlotPreview?: boolean;
   selected: string | null;
   onInspect: (id: string) => void;
 }) {
@@ -180,6 +182,7 @@ export function FarmMap({
               plot={plot}
               selected={plot.plotId === selected}
               onInspect={onInspect}
+              showPreview={showPlotPreview}
             />
           ))}
         </Pane>
@@ -203,8 +206,8 @@ export function FarmMap({
         />
       </div>
       <span className="sr-only">
-        Dashed outline: farm boundary. Tap a plot to open its overview. Boundary
-        view is a schematic of saved geometry, not satellite imagery.
+        Dashed outline: farm boundary. Click or tap a plot to open its overview.
+        Boundary view is a schematic of saved geometry, not satellite imagery.
       </span>
     </div>
   );

@@ -90,14 +90,14 @@ export function EmptyPlotSettings({
                     type="button"
                     disabled
                     title="Load this plot’s saved settings from the updated backend before saving."
-                    className="min-h-11 rounded-lg bg-[#356b30] px-4 py-2 text-sm font-semibold text-white disabled:opacity-55"
+                    className="min-h-11 rounded-lg bg-[#315f48] px-4 py-2 text-sm font-semibold text-white disabled:opacity-55"
                   >
                     Save all plot settings
                   </button>
                   <button
                     type="button"
                     onClick={discard}
-                    className="min-h-11 rounded-lg border border-[#d8dee8] px-4 py-2 text-sm"
+                    className="min-h-11 rounded-lg border border-[#dfe5df] px-4 py-2 text-sm"
                   >
                     Cancel
                   </button>

@@ -52,20 +52,20 @@ export function BoundarySettingsPage() {
   return (
     <div className="grid gap-5">
       <header>
-        <Link to="/settings" className="text-xs text-[#7b8b71] no-underline">
+        <Link to="/settings" className="text-xs text-[#66776d] no-underline">
           ← Farm settings
         </Link>
         <h2 className="mt-3 text-2xl font-semibold text-[#243f2c]">
           Farm &amp; plot boundaries
         </h2>
-        <p className="mt-2 text-sm text-[#819077]">
+        <p className="mt-2 text-sm text-[#66776d]">
           Adjust the saved farm and plot outlines.
         </p>
       </header>
-      <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#dde5d6] bg-white p-5">
+      <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#dfe5df] bg-white p-5">
         <div>
-          <h3 className="font-semibold text-[#304b3b]">{data.farm.name}</h3>
-          <p className="mt-1 text-xs text-[#819077]">
+          <h3 className="font-semibold text-[#263f30]">{data.farm.name}</h3>
+          <p className="mt-1 text-xs text-[#66776d]">
             {(data.farm.areaM2 / 10000).toFixed(2)} ha · Farm boundary
           </p>
         </div>
@@ -77,22 +77,22 @@ export function BoundarySettingsPage() {
         </button>
       </section>
       <div className="flex items-center justify-between">
-        <h3 className="font-semibold text-[#304b3b]">Plot boundaries</h3>
+        <h3 className="font-semibold text-[#263f30]">Plot boundaries</h3>
         <Link to="/settings/plots/new" className={`${mapButton} no-underline`}>
           Add plot
         </Link>
       </div>
-      <section className="divide-y divide-[#e5eadf] overflow-hidden rounded-xl border border-[#dde5d6] bg-white">
+      <section className="divide-y divide-[#e5eadf] overflow-hidden rounded-xl border border-[#dfe5df] bg-white">
         {data.plots.map((plot) => (
           <article
             key={plot.plotId}
             className="flex flex-wrap items-center justify-between gap-3 p-5"
           >
             <div>
-              <h3 className="text-sm font-semibold text-[#304b3b]">
+              <h3 className="text-sm font-semibold text-[#263f30]">
                 {plot.name}
               </h3>
-              <p className="mt-1 text-xs text-[#819077]">
+              <p className="mt-1 text-xs text-[#66776d]">
                 {plot.cropType || 'No crop selected'} ·{' '}
                 {(plot.areaM2 / 10000).toFixed(2)} ha
               </p>
@@ -109,7 +109,7 @@ export function BoundarySettingsPage() {
           </article>
         ))}
       </section>
-      <p className="text-xs text-[#849079]">
+      <p className="text-xs text-[#66776d]">
         Every saved plot requires a valid boundary within its farm. Areas are
         calculated from the saved outlines.
       </p>

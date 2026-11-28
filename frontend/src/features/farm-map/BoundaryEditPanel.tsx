@@ -150,7 +150,7 @@ export function BoundaryEditPanel({
     .filter((plot) => target.entity === 'farm' || plot.plotId !== target.plotId)
     .map((plot) => plot.geometry);
   return (
-    <section className="grid gap-4 rounded-xl border border-[#dce4ed] bg-white p-4 sm:p-6">
+    <section className="grid gap-4 rounded-xl border border-[#dfe5df] bg-white p-4 sm:p-6">
       <h2 className="text-xl font-bold text-[#174e25]">
         Edit{' '}
         {target.entity === 'farm'

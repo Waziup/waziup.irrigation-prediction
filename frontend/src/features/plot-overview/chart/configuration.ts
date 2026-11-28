@@ -43,11 +43,7 @@ export function buildForecastConfiguration(
   const activeThreshold =
     metadata.thresholdCbar ??
     (metadata.thresholdMode === 'static' ? metadata.staticThresholdCbar : null);
-  if (
-    tension &&
-    activeThreshold !== null &&
-    (metadata.thresholdMode !== 'dynamic' || predictedCount > 0)
-  ) {
+  if (tension && activeThreshold !== null) {
     const threshold = activeThreshold;
     if (metadata.thresholdMode === 'dynamic') {
       const projected = prediction?.thresholdSeries;
@@ -57,7 +53,9 @@ export function buildForecastConfiguration(
           : Array<number | null>(predictedCount).fill(threshold);
       datasets.push(
         line(
-          'Dynamic forecast trigger',
+          predictedCount
+            ? 'Forecast tension threshold'
+            : 'Current tension threshold',
           predictedCount
             ? Array<number | null>(historicalCount).fill(null).concat(future)
             : Array<number | null>(total).fill(threshold),
@@ -68,7 +66,7 @@ export function buildForecastConfiguration(
     } else
       datasets.push(
         line(
-          'Static field trigger',
+          'Static tension threshold',
           Array<number | null>(total).fill(threshold),
           '#ff4560',
         ),

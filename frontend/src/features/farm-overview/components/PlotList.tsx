@@ -31,10 +31,10 @@ export function PlotList({
                   className={`size-2 rounded-full ${status.dot}`}
                 />
                 <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-semibold text-[#304b3b]">
+                  <span className="block text-sm font-semibold text-[#263f30]">
                     {plot.name}
                   </span>
-                  <span className="text-xs text-[#849079]">
+                  <span className="text-xs text-[#66776d]">
                     {plot.cropType ?? 'Crop not set'} · {status.label}
                   </span>
                   {plot.plotId === currentPlotId && (
@@ -43,7 +43,7 @@ export function PlotList({
                 </span>
                 <button
                   type="button"
-                  className="min-h-10 rounded-lg px-3 py-2 text-xs font-medium text-[#3e6743] hover:bg-[#f1f5ec] disabled:opacity-45"
+                  className="min-h-10 rounded-lg px-3 py-2 text-xs font-medium text-[#315f48] hover:bg-[#f5f9f3] disabled:opacity-45"
                   disabled={disabled}
                   onClick={() => onSelectPlot(plot.plotId)}
                   aria-label={`Open plot ${plot.name}`}
@@ -55,7 +55,7 @@ export function PlotList({
           })}
         </ul>
       ) : (
-        <p className="text-sm text-[#849079]">
+        <p className="text-sm text-[#66776d]">
           No plots are configured for this farm.
         </p>
       )}

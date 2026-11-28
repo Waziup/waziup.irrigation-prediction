@@ -1,6 +1,8 @@
+import { colorRoles } from '../../../shared/colors';
+import { HelpTooltip } from '../../../components/HelpTooltip';
 const readingLabels = [
   'Soil tension',
-  'Active field threshold',
+  'Tension threshold',
   'Soil temperature',
   'Soil VWC',
 ] as const;
@@ -10,10 +12,18 @@ export function ReadingCards({ values }: { values?: readonly string[] }) {
       {readingLabels.map((label, index) => (
         <div
           key={label}
-          className="flex min-w-0 flex-col min-h-26 justify-between gap-6 rounded-[13px] border border-gray-200 bg-white px-3.5 py-4"
+          className={`flex min-w-0 flex-col min-h-26 justify-between gap-6 rounded-2xl border px-3.5 py-4 ${colorRoles.neutral.panel}`}
         >
-          <span className="text-xs text-[#64748b]">{label}</span>
-          <strong className="text-2xl font-semibold text-[#253247]">
+          <span className="inline-flex items-center gap-2 text-xs text-[#66776d]">
+            {label}
+            {label === 'Tension threshold' && (
+              <HelpTooltip
+                label="Tension threshold"
+                text="The soil-tension limit used for irrigation advice. Higher tension means drier soil. Static uses your saved value; Dynamic changes with crop stage, soil and weather. Choose the mode in Plot settings."
+              />
+            )}
+          </span>
+          <strong className="text-2xl font-semibold text-black">
             {values?.[index] ?? '—'}
           </strong>
         </div>

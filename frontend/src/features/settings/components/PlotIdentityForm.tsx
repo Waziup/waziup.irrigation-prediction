@@ -34,34 +34,34 @@ export function PlotIdentityForm({
         onChange={(v) => update('name', v)}
         error={e.name}
       />
-      <Field
-        label="Latitude"
-        type="number"
-        min={-90}
-        max={90}
-        value={d.latitude}
-        onChange={(v) => update('latitude', v)}
-        error={e.latitude ?? e.coordinates}
-      />
-      <Field
-        label="Longitude"
-        type="number"
-        min={-180}
-        max={180}
-        value={d.longitude}
-        onChange={(v) => update('longitude', v)}
-        error={e.longitude ?? e.coordinates}
-      />
-      <Field
-        label="Plot area"
-        decimalPlaces={2}
-        type="number"
-        min={0}
-        value={d.areaM2}
-        onChange={(v) => update('areaM2', v)}
-        error={e.areaM2}
-      />
-      <div className="col-span-full grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="col-span-full grid min-w-0 grid-cols-1 gap-5 sm:grid-cols-2">
+        <Field
+          label="Latitude"
+          type="number"
+          min={-90}
+          max={90}
+          value={d.latitude}
+          onChange={(v) => update('latitude', v)}
+          error={e.latitude ?? e.coordinates}
+        />
+        <Field
+          label="Longitude"
+          type="number"
+          min={-180}
+          max={180}
+          value={d.longitude}
+          onChange={(v) => update('longitude', v)}
+          error={e.longitude ?? e.coordinates}
+        />
+        <Field
+          label="Plot area"
+          decimalPlaces={2}
+          type="number"
+          min={0}
+          value={d.areaM2}
+          onChange={(v) => update('areaM2', v)}
+          error={e.areaM2}
+        />
         <SelectField
           label="Area unit"
           value={d.areaUnit}

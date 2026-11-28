@@ -41,6 +41,7 @@ export type PhenologySummary =
       currentGdd: number | null;
       kcToday?: number | null;
       etcForecastMm?: number | null;
+      et0TodayMm?: number | null;
       etcTodayMm?: number | null;
       growthReason?: string | null;
       waterDemand?: GrowthWaterDemand | null;

@@ -53,7 +53,7 @@ export function PlotSettingsSections({
             type="button"
             aria-pressed={active === id}
             onClick={() => setActive(id!)}
-            className={`min-h-12 cursor-pointer border-r border-[#e0e7df] px-2 py-3 text-xs font-semibold last:border-r-0 sm:text-sm ${active === id ? 'bg-[#315f48] text-white' : 'text-[#52627a] hover:bg-[#f3f7f2]'}`}
+            className={`min-h-12 cursor-pointer border-r border-[#dfe5df] px-2 py-3 text-xs font-semibold last:border-r-0 sm:text-sm ${active === id ? 'bg-[#315f48] text-white' : 'text-[#66776d] hover:bg-[#f5f9f3]'}`}
           >
             {label}
           </button>
@@ -65,12 +65,13 @@ export function PlotSettingsSections({
             <SettingsSection
               disabled={!available || disabled}
               title="1. Plot and crop"
+              tone="growth"
               footer={
                 <div className="col-span-full">
                   <button
                     type="button"
                     onClick={() => setActive('soil')}
-                    className="min-h-10 rounded-lg bg-[#356b30] px-4 py-2 text-sm font-semibold text-white"
+                    className="min-h-10 rounded-lg bg-[#315f48] px-4 py-2 text-sm font-semibold text-white"
                   >
                     Next: Soil &amp; threshold →
                   </button>
@@ -87,7 +88,7 @@ export function PlotSettingsSections({
                 'plantingDate',
               ])}
             >
-              <p className="col-span-full -mt-3 mb-1 text-xs text-[#64748b]">
+              <p className="col-span-full -mt-3 mb-1 text-xs text-[#66776d]">
                 Name, location, size, crop, and planting information.
               </p>
               <PlotIdentityForm {...props} />
@@ -120,12 +121,13 @@ export function PlotSettingsSections({
             <SettingsSection
               disabled={!available || disabled}
               title="2. Soil and threshold"
+              tone="threshold"
               footer={
                 <div className="col-span-full">
                   <button
                     type="button"
                     onClick={() => setActive('device')}
-                    className="min-h-10 rounded-lg bg-[#356b30] px-4 py-2 text-sm font-semibold text-white"
+                    className="min-h-10 rounded-lg bg-[#315f48] px-4 py-2 text-sm font-semibold text-white"
                   >
                     Next: Sensors &amp; irrigation →
                   </button>
@@ -145,7 +147,7 @@ export function PlotSettingsSections({
                 'retentionText',
               ])}
             >
-              <p className="col-span-full -mt-3 text-xs text-[#64748b]">
+              <p className="col-span-full -mt-3 text-xs text-[#66776d]">
                 Choose this plot's soil preset and how its irrigation threshold
                 is determined.
               </p>
@@ -161,6 +163,7 @@ export function PlotSettingsSections({
             <SettingsSection
               disabled={!available || disabled}
               title="3. Sensors and irrigation mode"
+              tone="water"
               dirty={changed([
                 'sensorKind',
                 'moistureSensorIds',

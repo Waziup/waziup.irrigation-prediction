@@ -1,4 +1,3 @@
-import { HelpTooltip } from '../../components/HelpTooltip';
 import { growthDays } from './growthPresentation';
 import { EmptyGrowthOverview } from './components/EmptyPlotOverview';
 import { useFarmContext } from '../farm-context/FarmContext';
@@ -34,19 +33,15 @@ export function GrowthOverviewPage() {
     return <EmptyGrowthOverview />;
   const summary = phenology.data?.available ? phenology.data : null;
   return (
-    <div className="grid gap-4">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <h2 className="flex items-center gap-2 text-base font-semibold text-[#253247]">
-          <span>Growth stage timeline</span>
-          <HelpTooltip
-            label="Growth stage timeline"
-            text="The app estimates crop growth from the planting date and accumulated heat (GDD). Growth stage helps calculate the crop water-use factor (Kc) and irrigation advice."
-          />
-        </h2>
-        <dl className="flex flex-wrap gap-5 text-xs [&_dt]:text-[10px] [&_dt]:uppercase [&_dt]:text-slate-500 [&_dd]:mt-1 [&_dd]:font-semibold">
+    <div className="grid gap-5">
+      <div className="flex flex-wrap items-start justify-between gap-4 rounded-xl border border-[#dfe5df] bg-white/70 px-5 py-4">
+        <dl className="flex flex-wrap gap-x-8 gap-y-4 text-xs [&_dt]:text-[10px] [&_dt]:uppercase [&_dt]:text-slate-500 [&_dd]:mt-1 [&_dd]:font-semibold">
           <div>
             <dt>Crop</dt>
-            <dd>{summary?.cropName ?? 'Not specified'}</dd>
+            <dd>
+              {summary?.cropName.replace(/\s*\([^)]*\)/g, '').trim() ??
+                'Not specified'}
+            </dd>
           </div>
           <div>
             <dt>Planting date</dt>

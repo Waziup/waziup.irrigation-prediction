@@ -51,7 +51,7 @@ export function IrrigationSettingsForm({
           {modes.map(([mode, label, hint]) => (
             <label
               key={mode}
-              className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 ${available && d.irrigationMode === mode ? 'border-[#315f48] bg-[#edf3eb]' : 'border-[#d8dee8] bg-white'}`}
+              className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 ${available && d.irrigationMode === mode ? 'border-[#315f48] bg-[#edf3eb]' : 'border-[#dfe5df] bg-white'}`}
             >
               <input
                 type="radio"
@@ -66,7 +66,7 @@ export function IrrigationSettingsForm({
               />
               <span>
                 <strong className="text-sm">{label}</strong>
-                <small className="mt-1 block text-xs leading-relaxed text-[#64748b]">
+                <small className="mt-1 block text-xs leading-relaxed text-[#66776d]">
                   {hint}
                 </small>
               </span>
@@ -83,7 +83,7 @@ export function IrrigationSettingsForm({
           </p>
         )}
         {d.irrigationMode === 'manual' && !d.actuatorIds.length && (
-          <p className="mt-3 text-sm text-[#53645a]">
+          <p className="mt-3 text-sm text-[#66776d]">
             Select a controller under “Water flow sensor” to use Semi-auto
             controls.
           </p>

@@ -22,13 +22,13 @@ export function PageErrorBoundary() {
       </p>
       <div className="flex flex-wrap items-center gap-5">
         <Link
-          className="text-[#2d5a27] underline-offset-4 hover:underline"
+          className="text-[#315f48] underline-offset-4 hover:underline"
           to="/dashboard"
         >
           Return to farm overview
         </Link>
         <button
-          className="min-h-11 cursor-pointer rounded-lg border border-gray-200 bg-white px-4 py-3 text-[#2d5a27] hover:bg-gray-50 disabled:cursor-default disabled:opacity-55"
+          className="min-h-11 cursor-pointer rounded-lg border border-gray-200 bg-white px-4 py-3 text-[#315f48] hover:bg-gray-50 disabled:cursor-default disabled:opacity-55"
           type="button"
           onClick={() => window.location.reload()}
         >
@@ -42,7 +42,7 @@ export function PageErrorBoundary() {
 export function ShellErrorBoundary() {
   return (
     <main className="mx-auto my-[10vh] max-w-160 p-6">
-      <p className="flex items-center gap-2.5 text-2xl font-extrabold text-[#2d5a27] no-underline">
+      <p className="flex items-center gap-2.5 text-2xl font-extrabold text-[#315f48] no-underline">
         WaziFarm
       </p>
       <h1 className="text-2xl font-semibold leading-tight">
@@ -52,7 +52,7 @@ export function ShellErrorBoundary() {
         Please reload the application and try again.
       </p>
       <button
-        className="min-h-11 cursor-pointer rounded-lg border border-gray-200 bg-white px-4 py-3 text-[#2d5a27] hover:bg-gray-50 disabled:cursor-default disabled:opacity-55"
+        className="min-h-11 cursor-pointer rounded-lg border border-gray-200 bg-white px-4 py-3 text-[#315f48] hover:bg-gray-50 disabled:cursor-default disabled:opacity-55"
         type="button"
         onClick={() => window.location.reload()}
       >

@@ -143,7 +143,12 @@ export function SoilSettingsForm({
           />
           <div className="flex min-w-0 flex-col gap-1.5 [&>label]:font-semibold col-span-full">
             <div className="flex items-center justify-between gap-2">
-              <label htmlFor={id}>Soil water retention curve</label>
+              <label
+                htmlFor={id}
+                className="text-xs font-semibold uppercase"
+              >
+                Soil water retention curve
+              </label>
             </div>
             <textarea
               className="min-h-11 w-full min-w-0 rounded-md border border-[#afbeb4] bg-white px-3 py-2.5 text-[#173c29] aria-invalid:border-[#a92323] disabled:bg-[#f0f2ef] font-mono"
@@ -159,7 +164,7 @@ export function SoilSettingsForm({
               className={
                 e.retentionCurve
                   ? 'text-[#a92323]'
-                  : 'm-0 text-sm text-[#53645a]'
+                  : 'm-0 text-sm text-[#66776d]'
               }
             >
               {e.retentionCurve ??

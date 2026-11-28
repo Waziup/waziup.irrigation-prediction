@@ -3,7 +3,7 @@ import { fromSquareMetres } from '../../../domain/plot';
 export function PlotHeader({ plot }: { plot: Plot }) {
   return (
     <header className="min-w-0">
-      <h2 className="text-2xl font-semibold tracking-tight text-[#294531]">
+      <h2 className="text-2xl font-semibold tracking-tight text-[#263f30]">
         {plot.name}
       </h2>
       <p className="mt-2 text-xs text-[#8a967e]">

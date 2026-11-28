@@ -18,9 +18,9 @@ export function ThresholdSettingsForm({
     >
       <legend className="mb-3 text-xs font-bold uppercase text-[#374151]">
         <span className="inline-flex items-center gap-2">
-          Irrigation threshold
+          Tension threshold
           <HelpTooltip
-            label="Irrigation threshold"
+            label="Tension threshold"
             text="Choose Static to keep a field threshold you enter. Choose Dynamic to let the app calculate the threshold from the crop, soil and available weather."
           />
         </span>
@@ -52,7 +52,7 @@ export function ThresholdSettingsForm({
       )}
       {d.thresholdMode === 'static' && (
         <Field
-          label="Static irrigation threshold (cbar)"
+          label="Static tension threshold (cbar)"
           help="The app uses this value unchanged. Higher cbar means drier soil. Use a threshold suitable for your field and crop."
           type="number"
           min={1}

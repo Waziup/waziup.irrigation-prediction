@@ -60,7 +60,7 @@ export function Navigation({
         <button
           type="button"
           aria-label="Close navigation"
-          className="mb-4 ml-auto flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-gray-200 text-[#2d5a27] hover:bg-gray-50"
+          className="mb-4 ml-auto flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-[#6f8a79] text-white hover:bg-[#315f48]"
           onClick={close}
         >
           <Icon name="close" />
@@ -74,19 +74,19 @@ export function PlotNavigation() {
   return (
     <nav
       aria-label="Selected plot sections"
-      className="mb-5 flex flex-wrap gap-5 border-b border-[#d8dee8]"
+      className="mb-5 flex flex-wrap gap-5 border-b border-[#dfe5df]"
     >
       <NavLink
         to="/plot"
         end
-        className="inline-flex items-center gap-2 border-b-2 border-transparent px-1 py-3 text-sm text-[#64748b] no-underline hover:text-[#174f2a] aria-[current=page]:border-[#315f48] aria-[current=page]:font-semibold aria-[current=page]:text-[#174f2a]"
+        className="inline-flex items-center gap-2 border-b-2 border-transparent px-1 py-3 text-sm text-[#66776d] no-underline hover:text-[#315f48] aria-[current=page]:border-[#315f48] aria-[current=page]:font-semibold aria-[current=page]:text-[#315f48]"
       >
         <Icon name="plot" />
         Overview
       </NavLink>
       <NavLink
         to="/phenology"
-        className="inline-flex items-center gap-2 border-b-2 border-transparent px-1 py-3 text-sm text-[#64748b] no-underline hover:text-[#174f2a] aria-[current=page]:border-[#315f48] aria-[current=page]:font-semibold aria-[current=page]:text-[#174f2a]"
+        className="inline-flex items-center gap-2 border-b-2 border-transparent px-1 py-3 text-sm text-[#66776d] no-underline hover:text-[#315f48] aria-[current=page]:border-[#315f48] aria-[current=page]:font-semibold aria-[current=page]:text-[#315f48]"
       >
         <Icon name="growth" />
         Growth &amp; water demand

@@ -8,10 +8,14 @@ export function IrrigationPlanSummary({
   operations,
   plots,
   timezone,
+  onSelectPlot,
+  disabled = false,
 }: {
   operations: OperationSummary[];
   plots: FarmPlotCard[];
   timezone: string;
+  onSelectPlot?: (plotId: string) => void;
+  disabled?: boolean;
 }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -48,11 +52,11 @@ export function IrrigationPlanSummary({
   } as const;
   return (
     <section
-      className="min-w-0 rounded-xl border border-[#e0e6d9] bg-white p-5"
+      className="min-w-0 rounded-xl border border-[#dce7ec] bg-[#f7fbfd] p-5"
       aria-labelledby="farm-plan-title"
     >
       <h2
-        className="mb-3 text-sm font-semibold text-[#304b3b]"
+        className="mb-3 text-sm font-semibold text-[#285c76]"
         id="farm-plan-title"
       >
         Today’s irrigation
@@ -70,16 +74,18 @@ export function IrrigationPlanSummary({
                     key={operation.id}
                     className="flex items-start justify-between gap-3"
                   >
-                    <p className="text-xs leading-relaxed text-[#7c8876]">
+                    <p className="text-xs leading-relaxed text-[#66776d]">
                       {formatAmount(operation.amountM3, 'm³', 2)} ·{' '}
                       {operation.plannedStart ? (
                         <>
-                          {operation.source === 'schedule'
-                            ? 'Scheduled start: '
-                            : 'Recommended time: '}
+                          {operation.status === 'approved'
+                            ? 'Approved start: '
+                            : operation.source === 'schedule'
+                              ? 'Scheduled start: '
+                              : 'Proposed start: '}
                           {operation.source === 'recommendation' &&
                           operation.recommendationUrgency === 'critical' &&
-                          ['planned', 'pending_approval', 'approved'].includes(
+                          ['planned', 'pending_approval'].includes(
                             operation.status,
                           ) &&
                           new Date(operation.plannedStart).getTime() <= now
@@ -106,11 +112,22 @@ export function IrrigationPlanSummary({
                   </li>
                 ))}
               </ul>
+              {onSelectPlot && (
+                <button
+                  type="button"
+                  disabled={disabled || !names.has(plotId)}
+                  onClick={() => onSelectPlot(plotId)}
+                  aria-label={`View recommendation for ${names.get(plotId) ?? 'unknown plot'}`}
+                  className="mt-2 min-h-10 rounded-lg px-3 py-2 text-xs font-semibold text-[#315f48] hover:bg-[#f5f9f3] disabled:opacity-50"
+                >
+                  View recommendation →
+                </button>
+              )}
             </li>
           ))}
         </ul>
       ) : (
-        <p className="text-xs leading-relaxed text-[#7c8876]">
+        <p className="text-xs leading-relaxed text-[#66776d]">
           No irrigation planned for today.
         </p>
       )}

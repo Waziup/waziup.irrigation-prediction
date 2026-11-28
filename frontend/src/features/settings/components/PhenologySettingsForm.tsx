@@ -34,7 +34,7 @@ export function PhenologySettingsForm({
       <p className="col-span-full">
         Crop stages and coefficients remain in the backend crop library.{' '}
         <Link
-          className="text-[#2d5a27] underline-offset-4 hover:underline"
+          className="text-[#315f48] underline-offset-4 hover:underline"
           to="/phenology"
         >
           View growth and water demand

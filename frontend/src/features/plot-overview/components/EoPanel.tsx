@@ -1,10 +1,13 @@
+import { Icon } from '../../../components/Icon';
+import { HelpTooltip } from '../../../components/HelpTooltip';
 import type { EOObservation } from '../../../domain/eo';
 import type { ResourceState } from '../types';
-import { ResourcePanel } from './ResourcePanel';
 import {
   formatAmount,
   formatDashboardTime,
 } from '../../../shared/presentation';
+const satelliteHelp =
+  'Satellite images measure vegetation greenness (NDVI) and canopy chlorophyll (NDRE). The app uses these observations to refine the crop water-use factor (Kc) and its water-use estimates.';
 export function EoPanel({
   state,
   timezone,
@@ -14,26 +17,32 @@ export function EoPanel({
   timezone: string;
   onRetry: () => void;
 }) {
+  const heading = (
+    <h2 className="py-1 text-base font-semibold text-[#263f30]">
+      <span className="inline-flex items-center gap-2.5">
+        <span className="flex size-9 items-center justify-center rounded-xl bg-[#edf4e8] text-[#547742]">
+          <Icon name="leaf" />
+        </span>
+        Satellite crop observations
+        <HelpTooltip label="Satellite crop observations" text={satelliteHelp} />
+      </span>
+    </h2>
+  );
   if (state.status !== 'ready' || !state.data.available)
     return (
       <section
-        className="rounded-2xl border border-slate-200 bg-white p-5"
-        aria-labelledby="eo-empty-title"
+        aria-label="Satellite crop observations"
+        className="min-w-0 rounded-2xl border border-[#dfe7da] bg-white p-5 sm:p-6"
       >
-        <h2
-          id="eo-empty-title"
-          className="text-base font-semibold text-[#253247]"
-        >
-          Earth observation
-        </h2>
+        {heading}
         <p className="mt-1 text-xs text-slate-500">
           Satellite vegetation indices for this plot.
         </p>
-        <dl className="mt-4 grid grid-cols-3 gap-2">
+        <dl className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
           {['NDVI', 'NDRE', 'Vegetation trend'].map((label) => (
-            <div key={label} className="rounded-xl bg-[#f3f7f2] p-3">
+            <div key={label} className="border-l-2 border-[#dce8d5] pl-4">
               <dt className="text-xs text-slate-500">{label}</dt>
-              <dd className="mt-2 font-semibold">—</dd>
+              <dd className="mt-2 font-semibold text-black">—</dd>
             </div>
           ))}
         </dl>
@@ -47,7 +56,7 @@ export function EoPanel({
         {state.status === 'error' && (
           <button
             type="button"
-            className="mt-2 text-xs text-[#345c3d] underline"
+            className="mt-2 text-xs text-[#315f48] underline"
             onClick={onRetry}
           >
             Refresh observations
@@ -55,36 +64,31 @@ export function EoPanel({
         )}
       </section>
     );
+  const eo = state.data;
   return (
-    <ResourcePanel title="Earth observation" state={state} onRetry={onRetry}>
-      {(eo) =>
-        !eo.available ? (
-          <p className="my-3 leading-relaxed text-gray-600">
-            Earth observation unavailable. {eo.reason}
-          </p>
-        ) : (
-          <>
-            <dl className="my-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,180px),1fr))] gap-3 [&_dt]:text-xs [&_dt]:text-slate-500 [&_dd]:mt-2 [&_dd]:font-semibold [&_dd]:text-[#253c30] [&_dd]:wrap-anywhere [&>div]:rounded-xl [&>div]:bg-[#f3f7f2] [&>div]:p-4">
-              <div>
-                <dt>NDVI</dt>
-                <dd>{formatAmount(eo.latestNdvi, '', 3)}</dd>
-              </div>
-              <div>
-                <dt>NDRE</dt>
-                <dd>{formatAmount(eo.latestNdre, '', 3)}</dd>
-              </div>
-              <div>
-                <dt>Vegetation trend</dt>
-                <dd>{eo.ndvi.available ? eo.ndvi.trend : eo.ndre.trend}</dd>
-              </div>
-              <div>
-                <dt>Last observation</dt>
-                <dd>{formatDashboardTime(eo.latestObservation, timezone)}</dd>
-              </div>
-            </dl>
-          </>
-        )
-      }
-    </ResourcePanel>
+    <section
+      aria-label="Satellite crop observations"
+      className="min-w-0 rounded-2xl border border-[#dfe7da] bg-white p-5 sm:p-6"
+    >
+      {heading}
+      <dl className="mt-6 mb-1 grid grid-cols-[repeat(auto-fit,minmax(min(100%,180px),1fr))] gap-5 [&_dt]:text-xs [&_dt]:text-slate-500 [&_dd]:mt-2 [&_dd]:font-semibold [&_dd]:text-lg [&_dd]:tabular-nums [&_dd]:text-black [&_dd]:wrap-anywhere [&>div]:border-l-2 [&>div]:border-[#dce8d5] [&>div]:pl-4">
+        <div>
+          <dt>NDVI</dt>
+          <dd>{formatAmount(eo.latestNdvi, '', 3)}</dd>
+        </div>
+        <div>
+          <dt>NDRE</dt>
+          <dd>{formatAmount(eo.latestNdre, '', 3)}</dd>
+        </div>
+        <div>
+          <dt>Vegetation trend</dt>
+          <dd>{eo.ndvi.available ? eo.ndvi.trend : eo.ndre.trend}</dd>
+        </div>
+        <div>
+          <dt>Last observation</dt>
+          <dd>{formatDashboardTime(eo.latestObservation, timezone)}</dd>
+        </div>
+      </dl>
+    </section>
   );
 }

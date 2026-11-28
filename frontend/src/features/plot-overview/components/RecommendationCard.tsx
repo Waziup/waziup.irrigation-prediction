@@ -1,3 +1,4 @@
+import { HelpTooltip } from '../../../components/HelpTooltip';
 import {
   adviceSources,
   adviceLimitations,
@@ -28,19 +29,35 @@ export function RecommendationCard({
       <section
         aria-label="Today's plot status"
         aria-busy={state.status === 'loading'}
-        className="min-w-0 rounded-2xl border border-[#c0d2ef] bg-[#edf4ff] p-5 sm:p-8"
+        className="min-w-0 rounded-2xl border border-[#dce7ec] bg-[#f7fbfd] p-5 sm:p-8"
       >
-        <h2 className="text-xs font-bold uppercase tracking-wide text-[#5b7090]">
+        <h2 className="text-xs font-bold uppercase tracking-wide text-[#285c76]">
           Today’s plot status
         </h2>
         <p className="my-5 text-2xl font-semibold text-[#253247]">--</p>
-        <dl className="grid grid-cols-1 gap-4 sm:grid-cols-3 [&>div]:min-w-0 [&>div]:rounded-xl [&>div]:border [&>div]:border-[#c0d2ef] [&>div]:bg-white/70 [&>div]:p-4 [&_dt]:text-xs [&_dt]:text-[#5b7090] [&_dd]:mt-3 [&_dd]:text-xl [&_dd]:font-semibold">
+        <dl className="grid grid-cols-1 gap-4 sm:grid-cols-3 [&>div]:min-w-0 [&>div]:rounded-xl [&>div]:border [&>div]:border-[#dce7ec] [&>div]:bg-white/70 [&>div]:p-4 [&_dt]:text-xs [&_dt]:text-[#285c76] [&_dd]:mt-3 [&_dd]:text-xl [&_dd]:font-semibold">
           <div>
-            <dt>Calculated water to apply</dt>
+            <dt>
+              <span className="inline-flex items-center gap-2">
+                Calculated water to apply
+                <HelpTooltip
+                  label="Calculated water to apply"
+                  text="The recommended water volume for this plot, estimated from soil moisture, plot area and irrigation settings. This is advice, not confirmation that water has been scheduled or delivered."
+                />
+              </span>
+            </dt>
             <dd>--</dd>
           </div>
           <div>
-            <dt>When to irrigate</dt>
+            <dt>
+              <span className="inline-flex items-center gap-2">
+                Recommended time
+                <HelpTooltip
+                  label="Recommended time"
+                  text="When the forecast first reaches the tension threshold. This is a recommendation, not a scheduled start. Before approving irrigation, confirm the actual start time and water volume in the irrigation plan."
+                />
+              </span>
+            </dt>
             <dd>--</dd>
           </div>
           {plotId && (
@@ -56,7 +73,12 @@ export function RecommendationCard({
     );
   }
   return (
-    <ResourcePanel title="Today’s plot status" state={state} onRetry={onRetry}>
+    <ResourcePanel
+      tone="water"
+      title="Today’s plot status"
+      state={state}
+      onRetry={onRetry}
+    >
       {(recommendation) => {
         if (!recommendation.available) return null;
         const urgency = urgencyPresentation[recommendation.action.urgency];
@@ -88,7 +110,15 @@ export function RecommendationCard({
             </p>
             <dl className="my-4 grid grid-cols-1 sm:grid-cols-3 gap-5 [&_dt]:text-xs [&_dt]:text-gray-600 [&_dd]:mt-2 [&_dd]:font-semibold [&_dd]:wrap-anywhere">
               <div>
-                <dt>Calculated water to apply</dt>
+                <dt>
+                  <span className="inline-flex items-center gap-2">
+                    Calculated water to apply
+                    <HelpTooltip
+                      label="Calculated water to apply"
+                      text="The recommended water volume for this plot, estimated from soil moisture, plot area and irrigation settings. This is advice, not confirmation that water has been scheduled or delivered."
+                    />
+                  </span>
+                </dt>
                 <dd>
                   {formatAmount(
                     recommendation.water.recommendedVolumeM3,
@@ -98,7 +128,15 @@ export function RecommendationCard({
                 </dd>
               </div>
               <div>
-                <dt>When to irrigate</dt>
+                <dt>
+                  <span className="inline-flex items-center gap-2">
+                    Recommended time
+                    <HelpTooltip
+                      label="Recommended time"
+                      text="When the forecast first reaches the tension threshold. This is a recommendation, not a scheduled start. Before approving irrigation, confirm the actual start time and water volume in the irrigation plan."
+                    />
+                  </span>
+                </dt>
                 <dd>
                   {formatDashboardTime(
                     recommendation.timing.firstBreachTimestamp ??
@@ -116,6 +154,12 @@ export function RecommendationCard({
                 </div>
               )}
             </dl>
+            {recommendation.action.shouldIrrigate && (
+              <p className="text-xs leading-relaxed text-gray-500">
+                Recommended time and volume are guidance. An approved irrigation
+                plan must confirm the start time and amount.
+              </p>
+            )}
             {limitations.length > 0 && (
               <ul className="list-disc pl-5">
                 {limitations.map((limitation, index) => (

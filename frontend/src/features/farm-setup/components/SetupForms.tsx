@@ -1,10 +1,10 @@
+import { ui } from '../../../shared/ui';
 import { BoundaryPreview } from './BoundaryPreview';
 import { useId } from 'react';
 import type { SetupDraft } from '../types';
 import { areaLabel, previewArea } from '../validation/farmSetupValidation';
 
-const input =
-  'min-h-11 w-full min-w-0 rounded-lg border border-[#cdd8ca] bg-white px-3 py-2 text-[#243b29] focus:outline-2 focus:outline-[#548f3c]';
+const input = ui.input;
 export function SetupField({
   label,
   value,
@@ -93,7 +93,7 @@ export function SetupReview({
           </p>
         </section>
       )}
-      <section className="rounded-xl border border-[#dce5d7] p-5">
+      <section className="rounded-xl border border-[#dfe5df] p-5">
         <h3 className="font-semibold">{draft.plotName}</h3>
         <p className="mt-2 text-sm">
           Plot boundary:{' '}
@@ -102,7 +102,7 @@ export function SetupReview({
             : 'Not drawn'}
         </p>
       </section>
-      <p className="text-sm text-[#53645a] sm:col-span-2">
+      <p className="text-sm text-[#66776d] sm:col-span-2">
         Check the names and boundaries before saving. Final areas will be
         calculated from the saved boundaries.
       </p>

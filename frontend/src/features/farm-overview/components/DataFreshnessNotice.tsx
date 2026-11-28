@@ -1,4 +1,4 @@
-import { adviceSources } from '../../../shared/adviceWarnings';
+import { plotsWithAdviceWarnings } from '../adviceWarnings';
 import type { FarmPlotCard } from '../../../domain/farm';
 const sourceNames: Record<string, string> = {
   weather: 'weather data',
@@ -17,19 +17,7 @@ export function DataFreshnessNotice({
   count: number;
   plots?: FarmPlotCard[];
 }) {
-  const advicePlots = plots.map((plot) => ({
-    ...plot,
-    dataSources: adviceSources(plot.dataSources ?? []),
-    satelliteOnly:
-      (plot.dataSources?.length ?? 0) > 0 &&
-      adviceSources(plot.dataSources ?? []).length === 0,
-  }));
-  const affected = advicePlots.filter(
-    (plot) =>
-      !plot.satelliteOnly &&
-      plot.dataState !== 'fresh' &&
-      (!plot.setupState || plot.setupState === 'complete'),
-  );
+  const affected = plotsWithAdviceWarnings(plots);
   count = plots.length ? affected.length : count;
   if (count === 0) return null;
   return (
