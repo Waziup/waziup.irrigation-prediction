@@ -913,15 +913,13 @@ def _set_config_update(url, body, currentPlot):
     currentPlot.look_ahead_time = _parse_float(
         _get_first('lookahead'), "look_ahead_time", errors, 0.0)
 
-    # ``start`` is a legacy hidden training-window field, not the farmer's
-    # planting date.  A missing planting date must therefore not make a save
-    # fail.  Use an existing value or today's UTC date for a new plot.
+    # Legacy CSV/debug start only. Live training discovers sensor history;
+    # never silently restrict a newly configured plot to today's readings.
     currentPlot.start_date = _get_first(
         'start', getattr(currentPlot, 'start_date', ''))
-    if not currentPlot.start_date:
-        currentPlot.start_date = datetime.now(timezone.utc).date().isoformat()
     try:
-        parser.parse(currentPlot.start_date)
+        if currentPlot.start_date:
+            parser.parse(currentPlot.start_date)
     except Exception:
         errors["start_date"] = "Start date must be a valid ISO timestamp."
 
@@ -3637,6 +3635,8 @@ def isTrainingReady(url, body):
         status = "finished"
     elif running:
         status = "running"
+    elif cache_status == "waiting_for_data":
+        status = "waiting_for_data"
     elif cache_status == "error":
         status = "error"
     else:
@@ -3646,7 +3646,8 @@ def isTrainingReady(url, body):
         "isTrainingFinished": finished,
         "currentlyTraining": running,
         "status": status,
-        "error": reason if status == "error" else None,
+        "error": reason if status in {"error", "waiting_for_data"} else None,
+        "training_data_report": getattr(current_plot, "training_data_report", None),
         "recovery_status": getattr(current_plot, "runtime_recovery_status", None),
         "recovery_reason": getattr(current_plot, "runtime_recovery_reason", None),
         "plot_id": getattr(current_plot, "stable_id", requested_id),

@@ -113,7 +113,8 @@ def _predict_with_updated_data_unlocked(plot):
     train, val, test, X_train, X_val, X_test, y_train, y_val, y_test, X_train_scaled, X_val_scaled, X_test_scaled, X_train_cnn, X_val_cnn, X_test_cnn, scaler = data_pipeline(
         plot, training=False)
     # Create future value set to feed new data to model
-    future_features = create_future_values(plot.data, plot)
+    future_features = create_future_values(
+        getattr(plot, "forecast_history", plot.data), plot)
     # Compare dataframes cols to be sure that they match, otherwise drop
     future_features = compare_train_predictions_cols(train, future_features)
     # NN
@@ -166,12 +167,29 @@ def predict_with_updated_data(plot):
 def data_pipeline(plot, training=True):
     # Data preparation pipeline, calls other subfunction to perform the task
     # Classical regression
-    plot.data = prepare_data(plot)
+    plot.data = prepare_data(plot) if training else prepare_data(plot, training=False)
 
-    # Search for gaps in data again (quick fix) => tackle problem with latest data "nan", in case of irrigations saved
-    if plot.data.isna().any().any():
-        # Data.drop(Data.index[-1], inplace=True)
-        plot.data.dropna(inplace=True)
+    from training_data_policy import check_training_rows
+    import logging
+    before = len(plot.data)
+    # Forecast windows need every calendar hour, including hours whose sensor
+    # targets cannot be fitted. Never compress time by dropping those timestamps.
+    plot.forecast_history = plot.data.replace([np.inf, -np.inf], np.nan).copy()
+    plot.data = plot.forecast_history.dropna().copy()
+    if not plot.data.empty:
+        # Keep the forecast anchored to the same latest usable sensor target
+        # as fitting/post-processing; retain every preceding calendar hour.
+        plot.forecast_history = plot.forecast_history.loc[:plot.data.index[-1]].copy()
+    logging.getLogger(__name__).info(
+        "training.rows_filtered before=%s usable=%s dropped=%s start=%s end=%s",
+        before, len(plot.data), before - len(plot.data), plot.data.index.min(), plot.data.index.max())
+    report = dict(getattr(plot, 'training_data_report', {}) or {})
+    report.update(prepared_rows=before, forecast_history_rows=len(plot.forecast_history),
+                  usable_model_rows=len(plot.data),
+                  rows_removed=before-len(plot.data), validation_rows=int(int(len(plot.data)*.64)*.9))
+    plot.training_data_report = report
+    if training:
+        check_training_rows(len(plot.data), Forecast_horizon_periods)
 
     # Split dataset
     # here a split is done to rule out the models that are overfitting
@@ -434,7 +452,8 @@ def _train_model_cycle_unlocked(plot) -> int:
     # ---------------------------
     # FUTURE PREDICTIONS
     # ---------------------------
-    future_features = create_future_values(plot.data, plot)
+    future_features = create_future_values(
+        getattr(plot, "forecast_history", plot.data), plot)
     future_features = compare_train_predictions_cols(train, future_features)
 
     if not plot.use_pycaret:

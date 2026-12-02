@@ -104,6 +104,7 @@ try:
         ignore_features=config["ignore_features"],
         train_size=config["train_size"],
         normalize=config.get("normalize", False),
+        **{{key: config[key] for key in ("fold_strategy", "data_split_shuffle", "fold_shuffle") if key in config}},
         verbose=False,
         log_experiment=False,
         html=False    
@@ -252,6 +253,7 @@ try:
         ignore_features=config["ignore_features"],
         train_size=config["train_size"],
         normalize=config.get("normalize", False),
+        **{{key: config[key] for key in ("fold_strategy", "data_split_shuffle", "fold_shuffle") if key in config}},
         verbose=False,
         log_experiment=False,
         html=False
@@ -410,6 +412,7 @@ try:
         ignore_features=config["ignore_features"],
         train_size=config["train_size"],
         normalize=config.get("normalize", False),
+        **{{key: config[key] for key in ("fold_strategy", "data_split_shuffle", "fold_shuffle") if key in config}},
         verbose=False,
         log_experiment=False,
         html=False

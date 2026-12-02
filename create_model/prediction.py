@@ -105,9 +105,16 @@ def create_future_values(data, plot):
         feature_inputs.append('irrigation_amount')
     first_forecast_ts = new_data['Timestamp'].iloc[0]
     history_hours = max(168, horizon_days * 24)
-    history_rows = max(1, int(history_hours * 60 / interval_minutes))
-    history = data.loc[data.index < first_forecast_ts,
-                       feature_inputs].tail(history_rows)
+    missing = set(feature_inputs) - set(data.columns)
+    if missing:
+        raise ValueError(f"Recent weather history is missing required inputs: {sorted(missing)}")
+    # Select by elapsed time, not a count of filtered observations. Sensor gaps
+    # may remain here; only the weather/irrigation context must be finite.
+    history = data.loc[
+        (data.index >= first_forecast_ts - pd.Timedelta(hours=history_hours))
+        & (data.index < first_forecast_ts), feature_inputs].apply(pd.to_numeric, errors='coerce')
+    if not np.isfinite(history.to_numpy(dtype=float)).all():
+        raise ValueError("Recent weather history must provide finite inputs at every context timestamp")
     combined = pd.concat(
         [history.reset_index(drop=True),
          new_data[feature_inputs].reset_index(drop=True)],

@@ -526,20 +526,25 @@ class Plot:
         return config
 
     # Load from wazigate API, !!!! TODO: investigate why HTTP server becomes unresponsive after running!!!!
-    def load_data_api(self, sensor_name, type, from_timestamp):  # , token)
+    def load_data_api(self, sensor_name, type, from_timestamp=None, *, limit=None):  # , token)
         print("load_data_api: will load data for plot: " + self.user_given_name
               + " For the sensor: " + sensor_name)
 
         # Obtain ApiUrl
         apiUrl = NetworkUtils.ApiUrl
 
-        timezone_name = TimeUtils.for_plot(self)
-        timestamp = pd.Timestamp(from_timestamp)
-        if timestamp.tzinfo is None:
-            timestamp = timestamp.tz_localize(
-                timezone_name, ambiguous="raise", nonexistent="raise")
-        timestamp = timestamp.tz_convert("UTC")
-        from_timestamp = timestamp.strftime('%Y-%m-%dT%H:%M:%S.%fZ')
+        query = {}
+        if isinstance(from_timestamp, str) and not from_timestamp.strip():
+            from training_data_policy import HISTORY_DAYS
+            from_timestamp = pd.Timestamp.now(tz='UTC') - pd.Timedelta(days=HISTORY_DAYS)
+        if from_timestamp is not None:
+            timezone_name = TimeUtils.for_plot(self)
+            timestamp = pd.Timestamp(from_timestamp)
+            if timestamp.tzinfo is None:
+                timestamp = timestamp.tz_localize(timezone_name, ambiguous="raise", nonexistent="raise")
+            query['from'] = timestamp.tz_convert("UTC").strftime('%Y-%m-%dT%H:%M:%S.%fZ')
+        if limit is not None:
+            query['limit'] = str(int(limit))
 
         if apiUrl.startswith('http://wazigate/'):
             print('There is no token needed, fetch data from local gateway.')
@@ -555,12 +560,12 @@ class Plot:
 
         # Create URL for API call
         api_url = apiUrl + "devices/" + sensor_name.split('/')[0] + "/" + type + "/" + sensor_name.split('/')[
-            1] + "/values" + "?from=" + from_timestamp
+            1] + "/values" + ("?" + urllib.parse.urlencode(query) if query else "")
         # Parse the URL
         parsed_url = urllib.parse.urlsplit(api_url)
 
         # Encode the query parameters
-        encoded_query = urllib.parse.quote(parsed_url.query, safe='=&')
+        encoded_query = parsed_url.query  # urlencode above already escaped the query
 
         # Reconstruct the URL with the encoded query
         encoded_url = urllib.parse.urlunsplit((parsed_url.scheme,

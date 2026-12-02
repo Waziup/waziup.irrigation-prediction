@@ -83,13 +83,11 @@ def create_and_compare_model_reg(train):
     train_size = 0.9
     cv_rows = int(len(train) * train_size)
     gap = Forecast_horizon_periods
-    max_feasible_folds = max(2, (cv_rows - gap) // (gap + 5))
-    fold_count = min(10, max_feasible_folds)
-    if fold_count < 10:
-        print(f"[create_and_compare_model_reg] Only {cv_rows} rows available after the "
-              f"{train_size:.0%} train split; reduced CV folds from 10 to {fold_count} to "
-              f"keep the {gap}-period forecast-horizon gap feasible.")
-    cv_strategy = TimeSeriesSplit(n_splits=fold_count, gap=gap)
+    from training_data_policy import chronological_cv_plan
+    plan = chronological_cv_plan(cv_rows, gap)
+    fold_count = plan['n_splits']
+    print(f"[training.validation] rows={cv_rows} folds={fold_count} gap={gap} test_size={plan['test_size']}")
+    cv_strategy = TimeSeriesSplit(**plan)
 
     # Run pycarets setup
     # normalize=True: z-score inside pycaret's own pipeline (fit on the train split only,
@@ -120,13 +118,15 @@ def create_and_compare_model_reg(train):
         "categorical_features": re_exp._fxs.get("Categorical", []),
         "train_size": re_exp.train_size_param if hasattr(re_exp, "train_size_param") else 0.8,
         "normalize": True,
+        "fold_strategy": cv_strategy,
+        "data_split_shuffle": False,
+        "fold_shuffle": False,
         "verbose": state.Verbose_logging
     }
     
     # Run compare_models function TODO: configure setup accordingly
     best_re = re_exp.compare_models(
         n_select = 19,
-        fold = fold_count, # matches the gap-aware TimeSeriesSplit built above
         sort = 'R2',
         verbose = state.Verbose_logging,           
         errors="raise",   # DEBUG: raise, ignore, warn
@@ -196,13 +196,11 @@ def train_best(best_model, data):
     train_size = 0.9
     cv_rows = int(len(data) * train_size)
     gap = Forecast_horizon_periods
-    max_feasible_folds = max(2, (cv_rows - gap) // (gap + 5))
-    fold_count = min(10, max_feasible_folds)
-    if fold_count < 10:
-        print(f"[create_and_compare_model_reg] Only {cv_rows} rows available after the "
-              f"{train_size:.0%} train split; reduced CV folds from 10 to {fold_count} to "
-              f"keep the {gap}-period forecast-horizon gap feasible.")
-    cv_strategy = TimeSeriesSplit(n_splits=fold_count, gap=gap)
+    from training_data_policy import chronological_cv_plan
+    plan = chronological_cv_plan(cv_rows, gap)
+    fold_count = plan['n_splits']
+    print(f"[training.validation] rows={cv_rows} folds={fold_count} gap={gap} test_size={plan['test_size']}")
+    cv_strategy = TimeSeriesSplit(**plan)
 
     # Run pycarets setup
     s = re_exp.setup(data,
@@ -227,6 +225,9 @@ def train_best(best_model, data):
         "categorical_features": re_exp._fxs.get("Categorical", []),
         "train_size": re_exp.train_size_param if hasattr(re_exp, "train_size_param") else 0.8,
         "normalize": True,
+        "fold_strategy": cv_strategy,
+        "data_split_shuffle": False,
+        "fold_shuffle": False,
         "verbose": state.Verbose_logging
     }
     

@@ -72,7 +72,9 @@ export function TrainingControls({
           )}
           {state && state.status !== 'idle' && state.status !== 'finished' && (
             <p className="my-3 leading-relaxed text-gray-600">
-              Training status: {running ? 'running' : state.status}.
+              {state.status === 'waiting_for_data'
+                ? 'Waiting for enough usable sensor history.'
+                : `Training status: ${running ? 'running' : state.status}.`}
             </p>
           )}
           {state?.status === 'finished' && (
@@ -116,7 +118,8 @@ export function TrainingControls({
               ? 'Starting training…'
               : running
                 ? 'Training…'
-                : state?.status === 'error'
+                : state?.status === 'error' ||
+                    state?.status === 'waiting_for_data'
                   ? 'Train again'
                   : `Train ${plotName}`}
           </button>
