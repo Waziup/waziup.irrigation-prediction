@@ -3,7 +3,7 @@ import { PlotPreview } from './PlotPreview';
 import { GeoJSON, Popup, Tooltip } from 'react-leaflet';
 import type { FarmMapPlot } from '../../domain/map';
 import { geometryJson } from '../farm-setup/validation/farmSetupValidation';
-import { mapStatus, mapStatuses } from './mapStyles';
+import { mapStatus, mapStatusLabel, mapStatuses } from './mapStyles';
 export function PlotLayer({
   plot,
   selected,
@@ -18,6 +18,7 @@ export function PlotLayer({
   const [previewOpen, setPreviewOpen] = useState(false);
   const currentStatus = mapStatus(plot);
   const status = mapStatuses[currentStatus];
+  const statusLabel = mapStatusLabel(plot);
   return (
     <GeoJSON
       key={`${plot.plotId}:${plot.geometryVersion}`}
@@ -59,13 +60,13 @@ export function PlotLayer({
             title={
               showPreview
                 ? undefined
-                : `${plot.name} · ${plot.cropType ?? 'Crop unavailable'} · ${status.label}`
+                : `${plot.name} · ${plot.cropType ?? 'Crop unavailable'} · ${statusLabel}`
             }
             className="max-w-44"
           >
             <span className="block truncate">{plot.name}</span>
             <span className="mt-0.5 block text-[10px] font-normal">
-              {status.label}
+              {statusLabel}
             </span>
           </span>
         </span>

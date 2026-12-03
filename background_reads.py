@@ -1,4 +1,5 @@
 """Bounded single-flight cache for slow, read-only UI computations."""
+from contextlib import contextmanager
 from collections import OrderedDict
 import logging
 import threading
@@ -11,11 +12,15 @@ class ReadCache:
         self._slots = threading.BoundedSemaphore(workers)
         self._lock = threading.Lock()
         self._entries = OrderedDict()
+        self._paused = False
+        self._idle = threading.Condition(self._lock)
         self._capacity = max(workers, capacity)
 
     def get(self, key, load, *, pending, error, ttl=300, ttl_for=None, failed=None, retain=None, max_wait=35):
         now = self._clock()
         with self._lock:
+            if self._paused:
+                return pending
             while key not in self._entries and len(self._entries) >= self._capacity:
                 old = next((k for k, v in self._entries.items() if not v['busy']), None)
                 if old is None:
@@ -52,10 +57,12 @@ class ReadCache:
                     result = retain(value, result)
                 with self._lock:
                     entry.update(value=result, at=self._clock(), busy=False, ttl=lifetime)
+                    self._idle.notify_all()
             except Exception:
                 logging.getLogger(__name__).exception('Background read publication failed')
                 with self._lock:
                     entry.update(value=error, at=self._clock(), busy=False, ttl=30)
+                    self._idle.notify_all()
             finally:
                 self._slots.release()
         try:
@@ -66,6 +73,24 @@ class ReadCache:
             self._slots.release()
             return error
         return value if value is not None else pending
+
+    @contextmanager
+    def quiesce(self, timeout=5):
+        """Prevent new jobs and drain existing writes before a farm reset."""
+        with self._idle:
+            self._paused = True
+            ready = self._idle.wait_for(
+                lambda: not any(entry['busy'] for entry in self._entries.values()), timeout)
+            if not ready:
+                self._paused = False
+                raise ValueError('Data is still refreshing. Please try clearing again shortly.')
+        try:
+            yield
+            with self._lock:
+                self._entries.clear()
+        finally:
+            with self._lock:
+                self._paused = False
 
 
 UI_READS = ReadCache()

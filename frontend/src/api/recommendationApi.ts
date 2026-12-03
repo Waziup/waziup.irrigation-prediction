@@ -112,6 +112,10 @@ export function parseRecommendation(value: unknown): IrrigationRecommendation {
       staleSources: array(freshness.stale_sources, string),
     },
     timing: {
+      recommendedStartTimestamp: nullable(
+        timing.recommended_start_timestamp,
+        timestamp,
+      ),
       firstBreachTimestamp: nullable(timing.first_breach_timestamp, timestamp),
       firstBreachHorizon: nullable(timing.first_breach_horizon, string),
     },

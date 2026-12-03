@@ -1,3 +1,4 @@
+import { ClearFarmData } from './components/ClearFarmData';
 import { lazy, Suspense, useState } from 'react';
 import { Link } from 'react-router';
 import { useFarmMap } from '../farm-map/hooks/useFarmMap';
@@ -113,6 +114,11 @@ export function BoundarySettingsPage() {
         Every saved plot requires a valid boundary within its farm. Areas are
         calculated from the saved outlines.
       </p>
+      <ClearFarmData
+        farmName={data.farm.name}
+        revision={data.registryRevision}
+        disabled={context.status !== 'ready'}
+      />
     </div>
   );
 }

@@ -183,6 +183,13 @@ class TrainingThread(threading.Thread):
 
 
 def start(currentPlot):
+    with prediction_thread._START_LOCK:
+        if getattr(currentPlot, '_farm_data_cleared', False):
+            raise ValueError('This farm was cleared. Create a new farm before training.')
+        return _start_unlocked(currentPlot)
+
+
+def _start_unlocked(currentPlot):
     # Prediction must not enter a new model cycle while an explicit training
     # request is being prepared.
     if currentPlot.prediction_thread is not None and currentPlot.prediction_thread.is_alive():

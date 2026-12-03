@@ -18,7 +18,7 @@ export const mapStatuses = {
   },
   critical: { label: 'Water needed', color: '#c62828', dot: 'bg-[#c62828]' },
   advise: {
-    label: 'Irrigation advised',
+    label: 'Threshold alert',
     color: '#e6a800',
     dot: 'bg-[#e6a800]',
   },
@@ -50,4 +50,15 @@ export function mapStatus(plot: FarmPlotCard): MapStatus {
   return plot.conditionStatus === 'within_threshold'
     ? 'healthy'
     : 'unavailable';
+}
+
+/** Describe the condition without turning a forecast warning into a water command. */
+export function mapStatusLabel(plot: FarmPlotCard): string {
+  const status = mapStatus(plot);
+  if (status === 'advise') {
+    if (plot.conditionStatus === 'at_threshold') return 'At tension threshold';
+    if (plot.nextActionTime && plot.nextActionTime !== 'none')
+      return 'Threshold crossing expected';
+  }
+  return mapStatuses[status].label;
 }

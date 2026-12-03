@@ -61,7 +61,7 @@ export function parseInstallation(value: unknown): Installation {
     const revision = integer(d.registry_revision),
       plots = array(d.plots, parseMappedPlot);
     if (d.farm === null) {
-      if (plots.length || d.current_plot_id !== null || revision !== 0)
+      if (plots.length || d.current_plot_id !== null || revision < 0)
         invalid('setup', 'an empty installation');
       return {
         state: 'empty',

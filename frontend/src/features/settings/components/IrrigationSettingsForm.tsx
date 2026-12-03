@@ -21,33 +21,23 @@ export function IrrigationSettingsForm({
   const modes: [IrrigationMode, string, string][] = [
     [
       'automatic',
-      'Full-auto',
+      'Automatic',
       'The app starts irrigation and stops at the calculated amount.',
     ],
-    [
-      'manual',
-      'Semi-auto',
-      'You start and stop irrigation from the app using a selected pump or valve.',
-    ],
+    // Semi-auto is temporarily hidden; manual ON/OFF remains available in either mode.
     [
       'advisory_only',
       'Off',
-      'The app gives advice but does not operate irrigation hardware.',
+      'Automatic irrigation is off. You can still use ON/OFF manually.',
     ],
   ];
-  if (d.irrigationMode === 'approval_required')
-    modes.push([
-      'approval_required',
-      'Approval required',
-      'Irrigation requires your approval.',
-    ]);
   return (
     <>
       <fieldset className="col-span-full min-w-0 border-0 p-0">
         <legend className="mb-3 text-xs font-bold uppercase text-[#374151]">
           Irrigation mode
         </legend>
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2">
           {modes.map(([mode, label, hint]) => (
             <label
               key={mode}
@@ -80,12 +70,6 @@ export function IrrigationSettingsForm({
             className="mt-3 text-sm text-red-700"
           >
             {actuatorError}
-          </p>
-        )}
-        {d.irrigationMode === 'manual' && !d.actuatorIds.length && (
-          <p className="mt-3 text-sm text-[#66776d]">
-            Select a controller under “Water flow sensor” to use Semi-auto
-            controls.
           </p>
         )}
         {e.irrigationMode && (

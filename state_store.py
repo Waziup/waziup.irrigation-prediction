@@ -266,7 +266,10 @@ class AppStateStore:
             if row is None:
                 if plots:
                     raise SpatialSchemaError('Orphan plots in spatial database')
-                return self.empty_registry()
+                empty = self.empty_registry()
+                empty['registry_revision'] = meta.get('registry_revision', 0)
+                empty['next_legacy_id'] = meta.get('next_plot_legacy_id', 1)
+                return empty
             if not plots:
                 raise SpatialSchemaError('A saved farm must have at least one plot')
             farm = self._spatial_record(row)
@@ -280,6 +283,42 @@ class AppStateStore:
             if result['current_plot_id'] not in {p['plot_id'] for p in plots}:
                 raise SpatialSchemaError('Selected plot is missing from spatial database')
             return result
+
+    def clear_farm_data(self, *, registry_revision, confirmation):
+        """Erase installation-owned data atomically; retain only reset counters."""
+        with self._registry_connection(write=True) as db:
+            current = self.load_registry()
+            if type(registry_revision) is not int or registry_revision != current['registry_revision']:
+                raise RegistryConflictError('Farm data changed. Reload before clearing it.')
+            if current['farm'] is None:
+                raise ValueError('There is no farm to clear.')
+            if confirmation != 'CLEAR ' + current['farm']['name']:
+                raise ValueError('Type CLEAR followed by the farm name exactly.')
+            tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            if 'operations' in tables and db.execute(
+                    "SELECT 1 FROM operations WHERE status='active' LIMIT 1").fetchone():
+                raise ValueError('Irrigation is active or awaiting confirmation. Finish it before clearing farm data.')
+            if 'operation_events' in tables and db.execute("""
+                    SELECT 1 FROM operations o JOIN operation_events e ON e.operation_id=o.operation_id
+                    WHERE o.status='completed' AND e.to_status='completed'
+                    AND json_type(e.detail_json, '$.flow_verification') IS NOT NULL LIMIT 1""").fetchone():
+                raise ValueError('Water delivery is awaiting confirmation. Finish it before clearing farm data.')
+            for table in ('alerts', 'operation_events', 'operations', 'irrigation_history',
+                          'alert_history', 'sensor_registry', 'runtime_state', 'plot_configs', 'plots', 'farm'):
+                if table in tables:
+                    db.execute('DELETE FROM ' + table)
+            db.execute('DELETE FROM app_metadata')
+            for key, value in {'registry_revision': current['registry_revision'] + 1,
+                               'next_plot_legacy_id': current['next_legacy_id'],
+                               'farm_reset_generation': current['registry_revision'] + 1,
+                               'legacy_import:operations': True,
+                               'legacy_import:sensor_registry': True}.items():
+                db.execute('INSERT INTO app_metadata VALUES(?,?,?)',
+                           (key, json.dumps(value), _now()))
+            empty = self.empty_registry()
+            empty.update(registry_revision=current['registry_revision'] + 1,
+                         next_legacy_id=current['next_legacy_id'])
+            return empty
 
     @staticmethod
     def _boundary_columns(boundary, entity_id, previous, timestamp, updated_by):

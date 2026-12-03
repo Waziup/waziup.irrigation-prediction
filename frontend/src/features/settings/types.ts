@@ -120,6 +120,8 @@ export function toDraft(input: PlotSettingsInput): SettingsDraft {
   return {
     ...rest,
     ...numbers,
+    irrigationMode:
+      rest.irrigationMode === 'automatic' ? 'automatic' : 'advisory_only',
     areaM2: String(fromSquareMetres(input.areaM2, input.areaUnit)),
     plantingDate: input.cropType ? input.plantingDate.slice(0, 10) : '',
     latitude: String(coordinates.latitude),
@@ -150,7 +152,7 @@ export function initialSettings(
     slope: 0,
     thresholdCbar: 30,
     thresholdMode: 'static',
-    irrigationMode: 'manual',
+    irrigationMode: 'advisory_only',
     applicationEfficiency: 0.85,
     effectiveRainfallFraction: 0.8,
     lookaheadHours: 24,

@@ -1,5 +1,9 @@
 import type { FarmPlotCard } from '../../../domain/farm';
-import { mapStatus, mapStatuses } from '../../farm-map/mapStyles';
+import {
+  mapStatus,
+  mapStatusLabel,
+  mapStatuses,
+} from '../../farm-map/mapStyles';
 export function PlotList({
   plots,
   currentPlotId,
@@ -35,7 +39,7 @@ export function PlotList({
                     {plot.name}
                   </span>
                   <span className="text-xs text-[#66776d]">
-                    {plot.cropType ?? 'Crop not set'} · {status.label}
+                    {plot.cropType ?? 'Crop not set'} · {mapStatusLabel(plot)}
                   </span>
                   {plot.plotId === currentPlotId && (
                     <span className="sr-only">Selected plot</span>
