@@ -16,8 +16,8 @@ from phenology_engine import (
     compute_kc_gdd,
     daily_temperature_extrema,
 )
-from water_demand import calculate_irrigation_requirement_from_etc
 from weather_quality import deduplicate_weather_frame
+from forecast_irrigation import plan_next_irrigation
 
 
 SCHEMA_VERSION = "2.0"
@@ -29,10 +29,6 @@ def _finite(value):
     except (TypeError, ValueError):
         return None
     return number if np.isfinite(number) else None
-
-
-def _iso_or_value(value):
-    return value.isoformat() if hasattr(value, "isoformat") else value
 
 
 def threshold_condition(current_tension, threshold_cbar):
@@ -213,10 +209,8 @@ def _complete_point_sum(points, key):
 
 
 def build_water_outlook(forecast_timestamps, tension_forecast, forecast_weather,
-                        crop_type, current_gdd, now=None, *, plot_area_m2=None,
-                        application_efficiency=0.85,
+                        crop_type, current_gdd, now=None, *,
                         effective_rainfall_fraction=0.80,
-                        demand_horizon_hours=24.0,
                         timezone_name=None):
     now = pd.Timestamp(now or datetime.now(timezone.utc))
     if now.tzinfo is None:
@@ -299,99 +293,15 @@ def build_water_outlook(forecast_timestamps, tension_forecast, forecast_weather,
     if len(timestamps) > 1:
         interval_hours = round(float(np.median(np.diff(pd.DatetimeIndex(timestamps).asi8)) / 3.6e12), 3)
     horizon_hours = round((timestamps[-1] - now).total_seconds() / 3600.0, 3) if timestamps else None
-    try:
-        demand_horizon = max(0.0, float(demand_horizon_hours))
-        cutoff = now + pd.Timedelta(hours=demand_horizon)
-        # Clip the final hourly interval at the requested cutoff instead of
-        # requiring a model point at exactly now + 24h. Prorate its totals
-        # assuming uniform demand/rainfall within that forecast interval.
-        demand_points = []
-        interval_start = now
-        coverage_endpoint = None
-        for point in points:
-            endpoint = pd.Timestamp(point["timestamp"])
-            clipped_endpoint = min(endpoint, cutoff)
-            if clipped_endpoint <= interval_start:
-                break
-            fraction = ((clipped_endpoint - interval_start).total_seconds()
-                        / (endpoint - interval_start).total_seconds())
-            clipped = dict(point)
-            for field in ("etc_mm", "rainfall_mm"):
-                if clipped[field] is not None:
-                    clipped[field] *= fraction
-            demand_points.append(clipped)
-            coverage_endpoint = clipped_endpoint
-            if endpoint >= cutoff:
-                break
-            interval_start = endpoint
-        covered_hours = (
-            max(0.0, (coverage_endpoint - now).total_seconds() / 3600.0)
-            if coverage_endpoint is not None else 0.0
-        )
-        coverage_complete = (
-            coverage_endpoint is not None and coverage_endpoint >= cutoff
-        )
-        complete = coverage_complete and all(
-            point["etc_mm"] is not None and point["rainfall_mm"] is not None
-            for point in demand_points
-        )
-        if complete:
-            requirement = calculate_irrigation_requirement_from_etc(
-                etc_mm=sum(point["etc_mm"] for point in demand_points),
-                rainfall_mm=sum(point["rainfall_mm"] for point in demand_points),
-                application_efficiency=application_efficiency,
-                effective_rainfall_fraction=effective_rainfall_fraction,
-                area_m2=plot_area_m2,
-            )
-            requirement = {
-                key: (round(value, 3) if isinstance(value, float) else value)
-                for key, value in requirement.items()
-            }
-            requirement["period_hours"] = demand_horizon
-            requirement["forecast_coverage_hours"] = round(covered_hours, 3)
-            requirement["complete"] = True
-        else:
-            if not coverage_complete:
-                reason = (
-                    f"The forecast covers {covered_hours:g} hours, short of the "
-                    f"required {demand_horizon:g}-hour demand period."
-                )
-            else:
-                reason = (
-                    "Forecast ET0 and rainfall are required for the complete "
-                    "demand period."
-                )
-            requirement = {
-                "period_hours": demand_horizon,
-                "forecast_coverage_hours": round(covered_hours, 3),
-                "complete": False,
-                "reason": reason,
-                "etc_mm": None,
-                "rainfall_mm": None,
-                "effective_rainfall_mm": None,
-                "net_irrigation_mm": None,
-                "gross_irrigation_mm": None,
-                "volume_m3": None,
-                "application_efficiency": float(application_efficiency),
-                "effective_rainfall_fraction": float(effective_rainfall_fraction),
-            }
-    except (TypeError, ValueError) as exc:
-        requirement = {
-            "period_hours": demand_horizon_hours,
-            "complete": False,
-            "reason": str(exc),
-            "volume_m3": None,
-        }
-    if weather_error:
-        requirement["reason"] = weather_error
     return {"timestamps": [point["timestamp"] for point in points], "points": points,
             "days": days, "totals": totals, "interval_hours": interval_hours,
             "horizon_hours": horizon_hours, "aligned_to_tension_forecast": True,
-            "requirement": requirement}
+            "weather_error": weather_error}
 
 
 def compose_recommendation(*, plot, base, decision, pipeline, forecast_weather=None, generated_at=None):
     generated_at = pd.Timestamp(generated_at or datetime.now(timezone.utc))
+    generated_at = generated_at.tz_localize("UTC") if generated_at.tzinfo is None else generated_at.tz_convert("UTC")
     current = (decision or {}).get("current_tension", getattr(pipeline, "current_tension", None))
     threshold = (decision or {}).get("stress_threshold", base.get("threshold_cbar"))
     condition = threshold_condition(current, threshold)
@@ -410,52 +320,47 @@ def compose_recommendation(*, plot, base, decision, pipeline, forecast_weather=N
     next_stage = estimate_next_stage(
         crop_type, stage_code, base.get("gdd_cumulative", 0), weather,
         generated_at, timezone_name)
+    balance_start = pd.to_datetime(getattr(pipeline, "calculated_at", None), utc=True, errors="coerce")
+    if pd.isna(balance_start) or balance_start > generated_at:
+        balance_start = generated_at
+    forecast_times = _timestamps(getattr(pipeline, "forecast_timestamps", []),
+                                 getattr(pipeline, "tension_forecast", {}), generated_at)
+    horizon = max(0.0, (forecast_times[-1] - generated_at).total_seconds() / 3600) if forecast_times else 0.0
     outlook = build_water_outlook(
         getattr(pipeline, "forecast_timestamps", []), getattr(pipeline, "tension_forecast", {}),
-        weather, crop_type, base.get("gdd_cumulative", 0), generated_at,
-        plot_area_m2=base.get("plot_area_m2"),
-        application_efficiency=base.get("application_efficiency", 0.85),
+        weather, crop_type, base.get("gdd_cumulative", 0), balance_start,
         effective_rainfall_fraction=base.get("effective_rainfall_fraction", 0.80),
-        demand_horizon_hours=base.get("demand_horizon_hours", 24.0),
         timezone_name=timezone_name)
-    requirement = outlook["requirement"]
-    calculated_volume_m3 = _finite(requirement.get("volume_m3"))
     credit = base.get("applied_irrigation_credit") or {}
     applied_volume_m3 = max(0.0, _finite(credit.get("volume_m3")) or 0.0)
-    credited_volume_m3 = (
-        min(calculated_volume_m3, applied_volume_m3)
-        if calculated_volume_m3 is not None else 0.0
-    )
-    remaining_volume_m3 = (
-        max(0.0, calculated_volume_m3 - credited_volume_m3)
-        if calculated_volume_m3 is not None else None
-    )
+    plan = plan_next_irrigation(
+        outlook, plot=plot, pipeline=pipeline, current_tension=current,
+        threshold=threshold, now=balance_start, as_of=generated_at, area_m2=base.get("plot_area_m2"),
+        efficiency=base.get("application_efficiency", .85),
+        rain_fraction=base.get("effective_rainfall_fraction", .8),
+        applied_m3=applied_volume_m3, deliveries=credit.get("deliveries"))
+    event = plan["next_event"]
+    # Only the next advisory has an irrigation amount. The remaining forecast
+    # stays available as weather/model context, never as a fallback water dose.
+    outlook["irrigation_plan"] = plan
+    requirement = plan["advisory_requirement"]
+    outlook["requirement"] = requirement
+    calculated_volume_m3 = _finite(requirement.get("volume_m3"))
+    # The planner has already applied each delivery in chronological order.
+    # Keep the counterfactual requirement and effective credit for inspection;
+    # never subtract the ledger aggregate from the result a second time.
+    credited_volume_m3 = _finite(requirement.get("credited_applied_irrigation_m3"))
+    remaining_volume_m3 = _finite(requirement.get("remaining_volume_m3"))
     area_m2 = _finite(base.get("plot_area_m2"))
     applied_depth_mm = (
         applied_volume_m3 * 1000.0 / area_m2
         if area_m2 is not None and area_m2 > 0 else None
     )
-    gross_depth_mm = _finite(requirement.get("gross_irrigation_mm"))
-    net_depth_mm = _finite(requirement.get("net_irrigation_mm"))
-    application_efficiency = _finite(requirement.get("application_efficiency"))
-    credited_gross_depth_mm = (
-        credited_volume_m3 * 1000.0 / area_m2
-        if area_m2 is not None and area_m2 > 0 else None
-    )
-    remaining_gross_depth_mm = (
-        max(0.0, gross_depth_mm - credited_gross_depth_mm)
-        if gross_depth_mm is not None and credited_gross_depth_mm is not None
-        else None
-    )
-    remaining_net_depth_mm = (
-        max(0.0, net_depth_mm - credited_gross_depth_mm * application_efficiency)
-        if (net_depth_mm is not None and credited_gross_depth_mm is not None
-            and application_efficiency is not None)
-        else None
-    )
+    remaining_gross_depth_mm = _finite(requirement.get("remaining_gross_irrigation_mm"))
+    remaining_net_depth_mm = _finite(requirement.get("remaining_net_irrigation_mm"))
     requirement.update({
         "recorded_applied_irrigation_m3": round(applied_volume_m3, 3),
-        "credited_applied_irrigation_m3": round(credited_volume_m3, 3),
+        "credited_applied_irrigation_m3": credited_volume_m3,
         "recorded_applied_irrigation_depth_mm": (
             round(applied_depth_mm, 3) if applied_depth_mm is not None else None),
         "remaining_gross_irrigation_mm": (
@@ -472,10 +377,19 @@ def compose_recommendation(*, plot, base, decision, pipeline, forecast_weather=N
         "credited_operation_count": int(credit.get("operation_count") or 0),
     })
     urgency = (decision or {}).get("urgency", "unknown")
-    should_irrigate = bool((decision or {}).get("should_irrigate", False))
+    valid_decision = urgency not in {"error", "unknown"}
+    should_irrigate = bool(event) if valid_decision else False
+    # Preserve a current threshold warning even if its water amount is unknown.
+    if condition["status"] in {"at_threshold", "threshold_exceeded"} and valid_decision:
+        should_irrigate = True
+    recommended_start = event["timestamp"] if event and valid_decision else None
+    if event and pd.Timestamp(event["timestamp"]) > generated_at and valid_decision:
+        urgency = "advise"
+
     season_active = bool(base.get("season_active", True))
     if not season_active:
         should_irrigate = False
+        recommended_start = None
         urgency = "none"
     available = bool(base.get("available", False))
     action_labels = {"critical": "Irrigate now", "advise": "Prepare to irrigate",
@@ -483,7 +397,7 @@ def compose_recommendation(*, plot, base, decision, pipeline, forecast_weather=N
                      "error": "Recommendation unavailable", "unknown": "Awaiting forecast"}
     satellite = satellite_verdict(base.get("satellite_validation"), base.get("sat_data_age_hours"))
     recommended_volume_m3 = (
-        remaining_volume_m3 if should_irrigate and available else
+        event["volume_m3"] if event and should_irrigate and available else
         (0.0 if remaining_volume_m3 is not None else None)
     )
     limitations = []
@@ -496,8 +410,8 @@ def compose_recommendation(*, plot, base, decision, pipeline, forecast_weather=N
         limitations.append("Stale inputs: " + ", ".join(base.get("data_stale_sources", [])))
     if not outlook["points"]:
         limitations.append("No timestamped tension forecast is available for the water outlook.")
-    elif outlook["totals"]["et0_mm"] is None:
-        limitations.append("Forecast ET0 is unavailable; water demand cannot be quantified for each interval.")
+    elif not requirement.get("complete"):
+        limitations.append(requirement.get("reason", "Weather data for the next advisory is incomplete."))
     if satellite["verdict"] in {"insufficient_data", "stale_data"}:
         limitations.append(satellite["label"] + ".")
     if calculated_volume_m3 is None:
@@ -510,9 +424,10 @@ def compose_recommendation(*, plot, base, decision, pipeline, forecast_weather=N
                  "name": getattr(plot, "user_given_name", "")},
         "action": {"should_irrigate": should_irrigate if available else False,
                    "urgency": urgency if available else "unknown",
-                   "label": (("Check soil tension before watering"
+                   "label": (("No additional water calculated"
                               if should_irrigate and remaining_volume_m3 is not None and remaining_volume_m3 <= 0
-                              else action_labels.get(urgency, action_labels["unknown"]))
+                              else ("Irrigation expected" if recommended_start and pd.Timestamp(recommended_start) > generated_at
+                                    else action_labels.get(urgency, action_labels["unknown"])))
                              if available else action_labels["error"]),
                    "mode": base.get("irrigation_mode"),
                    "advisory_only": not bool(base.get("actuator_based", False)),
@@ -525,23 +440,25 @@ def compose_recommendation(*, plot, base, decision, pipeline, forecast_weather=N
                  "season_active": season_active,
                  "season_status": base.get("season_status"),
                  "season_end_reason": base.get("season_end_reason")},
-        "timing": {"first_breach_horizon": (decision or {}).get("first_breach_horizon"),
-                   "first_breach_timestamp": _iso_or_value(
-                       (decision or {}).get("first_breach_timestamp")),
+        "timing": {"recommended_start_timestamp": recommended_start,
+                   "planning_horizon_hours": horizon,
+                   "first_breach_horizon": ("now" if plan["first_crossing_timestamp"] == generated_at.isoformat()
+                        else (f"{(pd.Timestamp(plan['first_crossing_timestamp']) - generated_at).total_seconds() / 3600:g}h"
+                              if plan["first_crossing_timestamp"] else None)),
+                   "first_breach_timestamp": plan["first_crossing_timestamp"],
                    "forecast_interval_hours": getattr(pipeline, "forecast_interval_hours", None),
                    "forecast_horizon_hours": getattr(pipeline, "forecast_horizon_hours", None)},
         "water": {"recommended_volume_m3": recommended_volume_m3,
                   "calculated_requirement_volume_m3": calculated_volume_m3,
                   "applied_since_previous_calculation_m3": round(
                       applied_volume_m3, 3),
-                  "credited_applied_irrigation_m3": round(
-                      credited_volume_m3, 3),
+                  "credited_applied_irrigation_m3": credited_volume_m3,
                   "remaining_requirement_volume_m3": remaining_volume_m3,
                   "credited_operation_count": int(
                       credit.get("operation_count") or 0),
                   "irrigation_credit_since": credit.get("since"),
                   "irrigation_credit_until": credit.get("until"),
-                  "volume_source": "remaining_crop_water_requirement_after_recorded_irrigation",
+                  "volume_source": plan["source"],
                   "plot_area_m2": _finite(base.get("plot_area_m2")),
                   "irrigation_type": base.get("irrigation_type"),
                   "application_efficiency": _finite(base.get("application_efficiency")),

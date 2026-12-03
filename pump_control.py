@@ -54,11 +54,11 @@ def command(plot, state, amount=None, key=None):
                 store.transition(operation['operation_id'], destination, detail)
             except ValueError:
                 pass  # A meter-monitor completion may have won the transition.
+        from forecast_refresh import request_forecast_refresh
+        request_forecast_refresh(plot, 'manual_irrigation_stopped')
         return 200, {'plot_id': plot.stable_id, 'status': 'sent', 'message': 'OFF command sent.'}
     if state != 'on':
         return 400, {'message': 'Choose ON or OFF.'}
-    if actuation.resolve_irrigation_mode(plot) != 'manual':
-        return 409, {'message': 'Select Semi-Auto in Plot settings to start irrigation yourself.'}
     try:
         amount = float(amount)
     except (TypeError, ValueError):

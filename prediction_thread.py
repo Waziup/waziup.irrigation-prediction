@@ -6,6 +6,7 @@ import runtime_config
 import actuation
 import create_model
 import pipeline_cache
+from forecast_refresh import wait_for_forecast_refresh
 
 _START_LOCK = threading.RLock()
 
@@ -16,6 +17,10 @@ class PredictionThread(threading.Thread):
         self.daemon = True
         self.currentPlot = plot  # Attach thread to a specific plot
         self.stop_event = threading.Event()  # Stop flag
+        self.refresh_event = threading.Event()
+
+    def request_refresh(self, reason):
+        self.refresh_event.set()
 
     @staticmethod
     def time_until_n_hours(hours):
@@ -69,6 +74,7 @@ class PredictionThread(threading.Thread):
                 print(
                     f"Prediction cycle started for {self.currentPlot.user_given_name} at: {start_time}")
 
+                self.refresh_event.clear()
                 cycle = self.run_cycle()
                 # A completed cycle does not override cancellation requested
                 # while inference was running.
@@ -112,10 +118,10 @@ class PredictionThread(threading.Thread):
                 prediction_interval_hours = runtime_config.get_timing_config(
                     self.currentPlot).prediction_interval_hours
                 time_to_sleep = self.time_until_n_hours(
-                    prediction_interval_hours)
+                    min(prediction_interval_hours, 1.0))
                 print(
                     f"Waiting {time_to_sleep // 3600:.0f} hours {time_to_sleep % 3600 // 60:.0f} minutes until conducting next prediction...")
-                if runtime_config.wait_for_wall_clock(self.stop_event, time_to_sleep):
+                if wait_for_forecast_refresh(self.stop_event, self.refresh_event, time_to_sleep):
                     break
             except Exception as e:
                 self.currentPlot.pipeline_cache_status = "error"
@@ -146,7 +152,8 @@ def start(currentPlot):
 def ensure_running(plot):
     """Recover a missing inference worker without fitting or replacing a live worker."""
     with _START_LOCK:
-        if (getattr(plot, 'currently_training', False)
+        if (getattr(plot, '_farm_data_cleared', False)
+                or getattr(plot, 'currently_training', False)
                 or getattr(plot, 'best_model', None) is None):
             return False
         worker = getattr(plot, 'prediction_thread', None)
@@ -157,6 +164,8 @@ def ensure_running(plot):
 
 
 def _start_unlocked(currentPlot):
+    if getattr(currentPlot, '_farm_data_cleared', False):
+        return
     # Do not start prediction if currently training
     if not currentPlot.currently_training:
         # Stop previous prediction thread if it exists and is running

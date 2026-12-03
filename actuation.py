@@ -195,7 +195,7 @@ def _resolve_irrigation_type(plot):
 def _has_actuator_support(plot):
     # Hardware assignment and operating mode determine control capability.
     # A legacy irrigation-method label such as "manual" must not hide a
-    # deliberately selected controller from Semi-Auto controls.
+    # deliberately selected controller from manual ON/OFF controls.
     flow_ids = getattr(plot, 'device_and_sensor_ids_flow', []) or []
     return len(flow_ids) > 0
 
@@ -224,7 +224,8 @@ def _recommendation_operation(plot, pipeline_result, recommendation, runtime_sta
     if not anchor:
         cadence = max(1, int(float(getattr(plot, "predict_period_hours", 3) or 3)))
         anchor = pd.Timestamp.now(tz="UTC").floor(f"{cadence}h").isoformat()
-    water_contract = get_irrigation_recommendation(plot).get("water", {})
+    recommendation_contract = get_irrigation_recommendation(plot)
+    water_contract = recommendation_contract.get("water", {})
     amount = water_contract.get("recommended_volume_m3")
     try:
         amount = float(amount)
@@ -233,10 +234,10 @@ def _recommendation_operation(plot, pipeline_result, recommendation, runtime_sta
     if amount is not None and (not np.isfinite(amount) or amount <= 0):
         amount = None
     mode = resolve_irrigation_mode(plot)
-    should_irrigate = bool(getattr(recommendation, "should_irrigate", False))
+    should_irrigate = recommendation_contract.get("action", {}).get("should_irrigate", bool(getattr(recommendation, "should_irrigate", False)))
     status = "pending_approval" if should_irrigate and mode == "approval_required" else "planned"
     decision = {
-        "urgency": getattr(recommendation, "urgency", "unknown"),
+        "urgency": recommendation_contract.get("action", {}).get("urgency", getattr(recommendation, "urgency", "unknown")),
         "should_irrigate": should_irrigate,
         "first_breach_horizon": getattr(recommendation, "first_breach_horizon", None),
         "first_breach_timestamp": getattr(recommendation, "first_breach_timestamp", None),
@@ -255,8 +256,9 @@ def _recommendation_operation(plot, pipeline_result, recommendation, runtime_sta
 
     # An unavailable evaluation must clear any older active warning without
     # creating a misleading planned irrigation operation.
-    start = getattr(recommendation, "first_breach_timestamp", None)
-    if decision["urgency"] == "critical" and should_irrigate:
+    start = recommendation_contract.get("timing", {}).get("recommended_start_timestamp") or getattr(recommendation, "first_breach_timestamp", None)
+    decision["first_breach_timestamp"] = start
+    if decision["urgency"] == "critical" and should_irrigate and not start:
         start = pd.Timestamp.now(tz="UTC")
     if start is not None:
         try:
@@ -300,8 +302,18 @@ def _transition_operation(operation, status, detail=None):
     if operation is None:
         return None
     try:
-        return get_operations_store().transition(
+        result = get_operations_store().transition(
             operation["operation_id"], status, detail)[0]
+        if status in {"completed", "verified"}:
+            # The plot worker will coalesce this with sensor updates. Import
+            # locally to keep the store and refresh signal independent.
+            from forecast_refresh import request_forecast_refresh
+            import plot_manager
+            for plot in plot_manager.getPlots().values():
+                if str(getattr(plot, "stable_id", "")) == str(result.get("plot_id")):
+                    request_forecast_refresh(plot, 'irrigation_delivery_changed')
+                    break
+        return result
     except (KeyError, ValueError) as exc:
         log.warning("Operation transition failed for %s: %s",
                     operation.get("operation_id"), exc)
@@ -314,7 +326,7 @@ def schedule_window_error(operation, now=None):
     Legacy timezone-naive timestamps retain the API's UTC interpretation.
     Schedules without an end remain open-ended for compatibility.
     """
-    if operation.get('source') != 'schedule':
+    if operation.get('source') not in {'schedule', 'recommendation'}:
         return None
     try:
         def timestamp(value):
@@ -346,7 +358,7 @@ def execute_operation_command(plot, operation):
     An interrupted claim remains active for reconciliation, never automatic
     replay: a crash or timeout cannot prove the hardware did not receive it.
     """
-    if operation is None:
+    if operation is None or getattr(plot, '_farm_data_cleared', False):
         return None
     store = get_operations_store()
     operation = store.get_operation(operation.get("operation_id"))
@@ -443,11 +455,12 @@ def execute_operation_command(plot, operation):
         _transition_operation(operation, 'failed', {'error': window_error})
         return None
     current_mode = resolve_irrigation_mode(plot)
-    if current_mode == "advisory_only" or not _has_actuator_support(plot):
+    manual_override = operation.get("source") == "manual" and operation.get("mode") == "manual"
+    if (current_mode == "advisory_only" and not manual_override) or not _has_actuator_support(plot):
         _transition_operation(operation, "failed", {
             "error": "actuator_control_disabled"})
         return None
-    if current_mode == "automatic":
+    if current_mode == "automatic" and not manual_override:
         response = start_automatic_irrigation(plot, operation)
         if not response:
             # OFF is safe even when ON may have reached the gateway but its
@@ -1305,12 +1318,10 @@ def get_irrigation_recommendation(plot):
     }
     if pipeline_result is not None:
         calculated_at = getattr(pipeline_result, "calculated_at", None)
-        previous_calculated_at = getattr(
-            pipeline_result, "previous_calculated_at", None)
-        # On the first cycle, count only irrigation completed after that cycle.
-        # On later cycles, count from the preceding successful calculation so
-        # recently applied water is not recommended again while sensors catch up.
-        credit_since = previous_calculated_at or calculated_at
+        # Only credit delivery not yet represented by the physical sensor
+        # checkpoint; a new inference alone must not erase that water credit.
+        from forecast_irrigation import irrigation_input_checkpoint
+        credit_since = irrigation_input_checkpoint(plot, calculated_at)
         if credit_since is not None:
             try:
                 irrigation_credit = {
@@ -1353,8 +1364,6 @@ def get_irrigation_recommendation(plot):
             plot, "application_efficiency", 0.85), 3),
         "effective_rainfall_fraction": _finite_or_none(getattr(
             plot, "effective_rainfall_fraction", 0.80), 3),
-        "demand_horizon_hours": _finite_or_none(getattr(
-            plot, "look_ahead_time", 24.0), 1),
         "capability_readiness": assess_plot_capabilities(
             plot, runtime_state, getattr(pipeline_result, "current_tension", None)),
         "irrigation_type": irrigation_type,
@@ -2124,7 +2133,14 @@ def irrigate_amount(
         log.warning("Irrigation command rejected for plot %s: mode '%s' requires an approved/manual operation",
                     getattr(plot, "id", "?"), mode)
         return None
-    if mode == "advisory_only":
+    manual_operation = (get_operations_store().get_operation(operation_id)
+                        if authorized and operation_id else None)
+    manual_override = bool(
+        manual_operation and manual_operation.get("source") == "manual"
+        and manual_operation.get("mode") == "manual"
+        and manual_operation.get("status") == "active"
+        and str(manual_operation.get("plot_id")) == str(getattr(plot, "stable_id", getattr(plot, "id", ""))))
+    if mode == "advisory_only" and not manual_override:
         log.warning("Irrigation command rejected for advisory-only plot %s",
                     getattr(plot, "id", "?"))
         return None
@@ -2274,6 +2290,9 @@ def main(
     :param plot: holds amount and strategy or kind.
     :return: 1 if irrigation is triggered, otherwise 0.
     """
+
+    if getattr(plot, '_farm_data_cleared', False):
+        return 0
 
     # Actuation fails closed unless one complete, fresh orchestration result is
     # available; it never recomputes a separate decision state here.

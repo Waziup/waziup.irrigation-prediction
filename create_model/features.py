@@ -248,6 +248,10 @@ def create_features(data, plot):
         raise ValueError("Soil model requires unambiguous sensor types and a configured target sensor")
     data['grouped_soil'] = data[target_ids].mean(axis=1)
     data['grouped_soil_temp'] = data[plot.device_and_sensor_ids_temp].mean(axis=1)
+    valid_hours = getattr(plot, '_training_sensor_valid_hours', None)
+    if valid_hours is not None and not plot.load_data_from_csv:
+        valid = valid_hours.reindex(data.index, fill_value=False)
+        data.loc[~valid, ['grouped_soil', 'grouped_soil_temp']] = np.nan
     
     # Create rolling mean: introduces NaN again -> later just cut off
     data['rolling_mean_grouped_soil'] = data['grouped_soil'].rolling(window=RollingMeanWindowGrouped, win_type='gaussian').mean(std=RollingMeanWindowGrouped)
@@ -293,10 +297,18 @@ def create_features(data, plot):
     # data = add_volumetric_col_to_df(data, 'rolling_mean_grouped_soil', corrected_water_retention_curve)
 
     # Omit rows when there is no data from physical sensors for over six hours => below: interpolate
-    data = remove_large_gaps(data, 'rolling_mean_grouped_soil', 6)
+    if plot.load_data_from_csv:
+        data = remove_large_gaps(data, 'rolling_mean_grouped_soil', 6)
 
     # Check gaps => TODO: not every col should interpolated (month?), some data is lost here
     data = fill_gaps(data)
+
+    if valid_hours is not None and not plot.load_data_from_csv:
+        valid = valid_hours.reindex(data.index, fill_value=False)
+        # Rolling targets must not include imputed long outages or their warm-up rows.
+        valid = valid.rolling(RollingMeanWindowGrouped, min_periods=RollingMeanWindowGrouped).sum() == RollingMeanWindowGrouped
+        data.loc[~valid, ['rolling_mean_grouped_soil', 'rolling_mean_grouped_soil_temp']] = np.nan
+    logging.getLogger(__name__).info("training.weather_aligned rows=%s start=%s end=%s", len(data), data.index.min(), data.index.max())
 
     # Add calculated pump state or actual irrigation amount
     # Calc gradient
@@ -353,21 +365,12 @@ def split_by_ratio(data):
 
 
 # Data preparation pipeline, calls other subfunction to perform the task
-def prepare_data(plot):
+def prepare_data(plot, *, training=True):
     # Load data from local wazigate api -> each sensor individually
     data_moisture = []
     data_temp = []
 
-    # start date is in UTC, but user expects it in his timezone
-    start_date = plot.start_date
     timezone_name = TimeUtils.for_plot(plot)
-    start_date = pd.Timestamp(parser.parse(start_date))
-    if start_date.tzinfo is None:
-        start_date = start_date.tz_localize(
-            timezone_name, ambiguous="raise", nonexistent="raise")
-    else:
-        start_date = start_date.tz_convert(timezone_name)
-
     if plot.load_data_from_csv:
         # Load from CSV
         data = pd.read_csv(plot.data_from_csv, header=0)
@@ -380,44 +383,38 @@ def prepare_data(plot):
         else:
             data.index = data.index.tz_convert(timezone_name)
     else:
-        # Load data from API
-        for moisture in plot.device_and_sensor_ids_moisture:
-            data_moisture.append(plot.load_data_api(moisture, "sensors", start_date))
-        for temp in plot.device_and_sensor_ids_temp:
-            data_temp.append(plot.load_data_api(temp, "sensors", start_date))
-    
-        # Save JSON data to one dataframe for further processing
-        # Create first dataframe with first moisture sensor -> dfs have to be of same length, same timestamps
-        data = pd.DataFrame(data_moisture[0])
-        data.rename(columns={'time': 'Time'}, inplace=True)
-        data.rename(columns={'value': plot.device_and_sensor_ids_moisture[0]}, inplace=True)
-        data['Time'] = pd.to_datetime(data['Time'])
-        data.set_index('Time', inplace=True)
-        
-        # Append the other cols and match timestamps
-        for i in range(len(plot.device_and_sensor_ids_moisture)):
-            if i==0:
-                continue
-            else:
-                d = pd.DataFrame(data_moisture[i])
-                d.rename(columns={'time': 'Time'}, inplace=True)
-                d.rename(columns={'value': plot.device_and_sensor_ids_moisture[i]}, inplace=True)
-                d['Time'] = pd.to_datetime(d['Time'])
-                d.set_index('Time', inplace=True)
-                data = pd.merge(data, d, left_index=True, right_index=True, how='outer')
-                
-        for i in range(len(plot.device_and_sensor_ids_temp)):
-            d = pd.DataFrame(data_temp[i])
-            d.rename(columns={'time': 'Time'}, inplace=True)
-            d.rename(columns={'value': plot.device_and_sensor_ids_temp[i]}, inplace=True)
-            d['Time'] = pd.to_datetime(d['Time'])
-            d.set_index('Time', inplace=True)
-            data = pd.merge(data, d, left_index=True, right_index=True, how='outer')
+        from training_data_policy import HISTORY_DAYS, select_sensor_window
+        plot.training_data_report = {"stage": "discovering_history"}
+        ids = list(dict.fromkeys(plot.device_and_sensor_ids_moisture + plot.device_and_sensor_ids_temp))
+        histories = {}
+        cutoff = pd.Timestamp.now(tz='UTC') - pd.Timedelta(days=HISTORY_DAYS)
+        for channel in ids:
+            first = plot.load_data_api(channel, "sensors", None, limit=1)
+            logging.getLogger(__name__).info(
+                "training.history_discovery channel=%s first=%s", channel,
+                first[0].get('time') if isinstance(first, list) and first and isinstance(first[0], dict) else None)
+            histories[channel] = plot.load_data_api(channel, "sensors", cutoff)
+        data, plot.training_data_report = select_sensor_window(
+            histories, tension_ids=plot.device_and_sensor_ids_moisture, sampling_minutes=Sample_rate)
+        # Preserve the physical observations before interpolation for actuation gates.
+        raw = []
+        for channel, records in histories.items():
+            frame = pd.DataFrame(records or [])
+            if {'time', 'value'} <= set(frame):
+                frame.index = pd.to_datetime(frame['time'], utc=True, errors='coerce')
+                raw.append(frame[['value']].groupby(level=0).last().rename(columns={'value': channel}))
+        physical = pd.concat(raw, axis=1) if raw else data.iloc[:0]
+        capture_tension_observations(plot, physical, plot.device_and_sensor_ids_moisture)
+        plot._training_sensor_valid_hours = data.notna().all(axis=1)
+        from training_data_policy import check_training_rows
+        if training:
+            check_training_rows(int(plot._training_sensor_valid_hours.sum()) - 4, Forecast_horizon_periods)
 
     # Capture physical readings before any interpolation, resampling or rolling
     # mean. This metadata is the evidence used by the actuation data-quality gate.
-    capture_tension_observations(
-        plot, data, plot.device_and_sensor_ids_moisture)
+    if plot.load_data_from_csv:
+        capture_tension_observations(
+            plot, data, plot.device_and_sensor_ids_moisture)
 
     # Rename index
     data.rename_axis('Timestamp', inplace=True)
@@ -427,7 +424,8 @@ def prepare_data(plot):
     data.index = data.index.tz_convert(timezone_name)
         
     # Impute gaps in data
-    data = fill_gaps(data)
+    if plot.load_data_from_csv:
+        data = fill_gaps(data)
 
     print(data.index.dtype)
     

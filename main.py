@@ -261,6 +261,13 @@ def sync_sensor_registry_from_plots():
 
 
 def update_sensor_registry_status(plot, reading_map=None, online=None):
+    with plot_manager._lock:
+        if getattr(plot, '_farm_data_cleared', False):
+            return
+        return _update_sensor_registry_status(plot, reading_map, online)
+
+
+def _update_sensor_registry_status(plot, reading_map=None, online=None):
     registry = _load_sensor_registry()
     registry_index = {
         item.get("sensor_key"): item
@@ -735,6 +742,25 @@ def removePlot(url, body):
 usock.routerPOST("/api/removePlot", removePlot)
 
 
+def clearFarmData(url, body):
+    try:
+        request = json.loads(body)
+        if not isinstance(request, dict) or set(request) != {'registry_revision', 'confirmation'}:
+            raise ValueError('Send the farm revision and confirmation text.')
+        result = plot_manager.clearFarmData(**request)
+        return 200, _json_bytes(result), []
+    except RegistryConflictError as exc:
+        return 409, _json_bytes({'error': str(exc)}), []
+    except (ValueError, TypeError, UnicodeError) as exc:
+        return 400, _json_bytes({'error': str(exc)}), []
+    except OSError:
+        logging.getLogger(__name__).exception('Farm reset artifact cleanup failed')
+        return 500, _json_bytes({'error': 'Farm data could not be completely cleared. Please reload and try again.'}), []
+
+
+usock.routerPOST('/api/clearFarmData', clearFarmData)
+
+
 # Get historical sensor values from WaziGates API
 def _set_config_update(url, body, currentPlot):
     # The handler pins this resource once; never re-read shared selection here.
@@ -913,15 +939,13 @@ def _set_config_update(url, body, currentPlot):
     currentPlot.look_ahead_time = _parse_float(
         _get_first('lookahead'), "look_ahead_time", errors, 0.0)
 
-    # ``start`` is a legacy hidden training-window field, not the farmer's
-    # planting date.  A missing planting date must therefore not make a save
-    # fail.  Use an existing value or today's UTC date for a new plot.
+    # Legacy CSV/debug start only. Live training discovers sensor history;
+    # never silently restrict a newly configured plot to today's readings.
     currentPlot.start_date = _get_first(
         'start', getattr(currentPlot, 'start_date', ''))
-    if not currentPlot.start_date:
-        currentPlot.start_date = datetime.now(timezone.utc).date().isoformat()
     try:
-        parser.parse(currentPlot.start_date)
+        if currentPlot.start_date:
+            parser.parse(currentPlot.start_date)
     except Exception:
         errors["start_date"] = "Start date must be a valid ISO timestamp."
 
@@ -2107,7 +2131,7 @@ def getValuesForDashboard(url, body):
         currentPlot.dashboard_snapshot = response_data
         status_code = 404
 
-        return status_code, bytes(json.dumps(response_data), "utf8"), []
+        return status_code, _json_bytes(response_data), []
 
     load_latest = (
         currentPlot.load_latest_data_csv
@@ -2228,7 +2252,15 @@ def getValuesForDashboard(url, body):
     )
 
     dashboard_data["plot_id"] = requested_id
-    return 200, bytes(json.dumps(dashboard_data), "utf8"), []
+    signature = _json_bytes({key: dashboard_data.get(key) for key in
+                             ("temp_average", "moisture_average", "vwc_average")})
+    previous_signature = getattr(currentPlot, '_forecast_sensor_signature', None)
+    currentPlot._forecast_sensor_signature = signature
+    if signature != previous_signature and any(
+            dashboard_data.get(key) is not None for key in ("temp_average", "moisture_average")):
+        from forecast_refresh import request_forecast_refresh
+        request_forecast_refresh(currentPlot, 'sensor_readings_changed')
+    return 200, _json_bytes(dashboard_data), []
 
 
 usock.routerGET("/api/getValuesForDashboard", getValuesForDashboard)
@@ -2296,12 +2328,15 @@ def getHistoricalChartData(url, body):
             else:
                 moisture_ids = vwc_ids
 
+        # Chart navigation has its own bounded history window. The saved
+        # start date belongs to legacy/training settings, not chart visibility.
+        history_start = pd.Timestamp.now(tz="UTC") - pd.Timedelta(days=90)
         for moisture in moisture_ids:
             data_moisture.append(currentPlot.load_data_api(
-                moisture, "sensors", currentPlot.start_date))
+                moisture, "sensors", history_start))
         for temp in currentPlot.device_and_sensor_ids_temp:
             data_temp.append(currentPlot.load_data_api(
-                temp, "sensors", currentPlot.start_date))
+                temp, "sensors", history_start))
         # for flow in currentPlot.device_and_sensor_ids_flow: # TODO: maybe display that also here (is displayed in datasets data)
         #     data_flow.append(currentPlot.load_data_api(flow, "actuators", currentPlot.start_date))
 
@@ -2745,6 +2780,13 @@ def _compute_weather_forecast(url, body):
             currentPlot.weather_history_snapshot = payload
         else:
             _publish_farm_weather_snapshot(payload)
+            from forecast_refresh import request_forecast_refresh
+            signature = _json_bytes(payload.get('days', []))
+            if signature != getattr(currentPlot, '_forecast_weather_signature', None):
+                currentPlot._forecast_weather_signature = signature
+                for plot in plot_manager.getPlots().values():
+                    if getattr(plot, 'farm_id', None) == getattr(currentPlot, 'farm_id', None):
+                        request_forecast_refresh(plot, 'weather_forecast_changed')
 
     replay_module = _debug_replay_module()
     replay = replay_module.state(currentPlot) if replay_module else None
@@ -3637,6 +3679,8 @@ def isTrainingReady(url, body):
         status = "finished"
     elif running:
         status = "running"
+    elif cache_status == "waiting_for_data":
+        status = "waiting_for_data"
     elif cache_status == "error":
         status = "error"
     else:
@@ -3646,7 +3690,8 @@ def isTrainingReady(url, body):
         "isTrainingFinished": finished,
         "currentlyTraining": running,
         "status": status,
-        "error": reason if status == "error" else None,
+        "error": reason if status in {"error", "waiting_for_data"} else None,
+        "training_data_report": getattr(current_plot, "training_data_report", None),
         "recovery_status": getattr(current_plot, "runtime_recovery_status", None),
         "recovery_reason": getattr(current_plot, "runtime_recovery_reason", None),
         "plot_id": getattr(current_plot, "stable_id", requested_id),

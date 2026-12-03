@@ -41,6 +41,15 @@ class ScheduleDispatcher(threading.Thread):
         if reason:
             self.store.transition(operation['operation_id'], 'failed', {'error': reason})
             return
+        if operation.get('source') == 'recommendation':
+            # A forecast event becoming due requests fresh inference. It must
+            # never execute an old amount merely because its timestamp passed.
+            from forecast_refresh import request_forecast_refresh
+            plot = next((plot for plot in self.get_plots().values()
+                         if str(getattr(plot, 'stable_id', '')) == str(operation['plot_id'])), None)
+            if plot is not None:
+                request_forecast_refresh(plot, 'forecast_irrigation_due')
+            return
         start = pd.Timestamp(operation['planned_start'])
         start = start.tz_localize('UTC') if start.tzinfo is None else start.tz_convert('UTC')
         if operation.get('planned_end') is None and start < self.started_at:

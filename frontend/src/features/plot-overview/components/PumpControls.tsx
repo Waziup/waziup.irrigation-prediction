@@ -59,7 +59,7 @@ export function PumpControls({
   }, [client, plotId, operationId]);
   const configured = !!data?.configured;
   const disabled = pending || context.status !== 'ready';
-  const canStart = configured && data?.mode === 'manual' && !data.busy;
+  const canStart = configured && !data?.busy;
   const validAmount =
     Number.isFinite(Number(amount)) &&
     Number(amount) >= 0.01 &&
@@ -214,11 +214,6 @@ export function PumpControls({
       {data && !configured && (
         <p className="mt-3 text-xs text-[#66776d]">
           Select an irrigation actuator in Plot settings to use these controls.
-        </p>
-      )}
-      {configured && data?.mode !== 'manual' && (
-        <p className="mt-3 text-xs text-[#66776d]">
-          Select Semi-Auto to start irrigation yourself. OFF remains available.
         </p>
       )}
       {data?.busy && (

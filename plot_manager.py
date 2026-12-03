@@ -302,3 +302,41 @@ def replaceBoundary(**request):
             p for p in saved['plots'] if p['plot_id'] == request['plot_id'])
         return dict(status='saved', entity=request['entity'], plot_id=request['plot_id'],
                     registry_revision=saved['registry_revision'], boundary=record)
+
+
+def clearFarmData(*, registry_revision, confirmation):
+    """Reset the installation after explicit, revision-bound confirmation."""
+    import actuation
+    import prediction_thread
+    from background_reads import UI_READS
+    from operations_store import get_operations_store
+    from farm_reset import stop_workers, farm_artifacts, stage_artifacts
+    with UI_READS.quiesce(), _lock, prediction_thread._START_LOCK:
+        current = _registry.snapshot()
+        if type(registry_revision) is not int or registry_revision != current['registry_revision']:
+            raise RegistryConflictError('Farm data changed. Reload before clearing it.')
+        if current['farm'] is None or confirmation != 'CLEAR ' + current['farm']['name']:
+            raise ValueError('Type CLEAR followed by the farm name exactly.')
+        store = _registry._state_store
+        operations = get_operations_store()
+        if operations.list_operations(status='active') or any(
+                operations.has_pending_flow_verification(record['plot_id']) for record in current['plots']):
+            raise ValueError('Irrigation is active or awaiting confirmation. Finish it before clearing farm data.')
+        plots = list(Plots.values())
+        stop_workers(plots)
+        with actuation._irrigation_lock:
+            if actuation._active_irrigations:
+                raise ValueError('Irrigation is active. Finish it before clearing farm data.')
+            paths = farm_artifacts(store, Config_folder_path, Path(__file__).resolve().parent)
+            with stage_artifacts(paths):
+                saved = store.clear_farm_data(registry_revision=registry_revision, confirmation=confirmation)
+                for plot in plots:
+                    plot._farm_data_cleared = True
+                with _registry._lock:
+                    _registry.data = deepcopy(saved)
+                    _registry._committed_data = deepcopy(saved)
+                Plots.clear()
+                global CurrentPlotId, CurrentPlotTab, ConfigPath
+                CurrentPlotId = CurrentPlotTab = ConfigPath = None
+                actuation._runtime_crop_state_cache.clear()
+            return {'status': 'cleared', 'registry_revision': saved['registry_revision']}

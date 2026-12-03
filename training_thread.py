@@ -7,6 +7,7 @@ import actuation
 import prediction_thread
 import create_model
 import pipeline_cache
+from training_data_policy import InsufficientTrainingData
 
 
 class TrainingThread(threading.Thread):
@@ -85,6 +86,7 @@ class TrainingThread(threading.Thread):
                 if self.stop_event.is_set():
                     break  # Exit if stopping
 
+                had_trained_model = bool(getattr(self.currentPlot, "training_finished", False))
                 self.currentPlot.currently_training = True
                 start_time = datetime.now().replace(microsecond=0)
                 print("Training for Plot:", self.currentPlot.user_given_name,
@@ -150,6 +152,14 @@ class TrainingThread(threading.Thread):
                 else:
                     print("Prediction thread is already running.")
 
+            except InsufficientTrainingData as e:
+                self.currentPlot.currently_training = False
+                self.currentPlot.training_finished = locals().get('had_trained_model', False)
+                self.currentPlot.pipeline_cache_status = "waiting_for_data"
+                self.currentPlot.pipeline_cache_reason = str(e)
+                actuation._trace_event("training.waiting_for_data", self.currentPlot, reason=str(e))
+                print(f"[{self.currentPlot.user_given_name}] {e}")
+                break
             except Exception as e:
                 self.currentPlot.currently_training = False
                 self.currentPlot.training_finished = False
@@ -173,6 +183,13 @@ class TrainingThread(threading.Thread):
 
 
 def start(currentPlot):
+    with prediction_thread._START_LOCK:
+        if getattr(currentPlot, '_farm_data_cleared', False):
+            raise ValueError('This farm was cleared. Create a new farm before training.')
+        return _start_unlocked(currentPlot)
+
+
+def _start_unlocked(currentPlot):
     # Prediction must not enter a new model cycle while an explicit training
     # request is being prepared.
     if currentPlot.prediction_thread is not None and currentPlot.prediction_thread.is_alive():

@@ -52,6 +52,7 @@ export interface AvailableRecommendation {
   };
   freshness: { stale: boolean; staleSources: string[] };
   timing: {
+    recommendedStartTimestamp?: string | null;
     firstBreachTimestamp: string | null;
     firstBreachHorizon: string | null;
   };

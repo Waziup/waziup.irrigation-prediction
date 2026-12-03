@@ -1,8 +1,5 @@
 import { HelpTooltip } from '../../../components/HelpTooltip';
-import {
-  adviceSources,
-  adviceLimitations,
-} from '../../../shared/adviceWarnings';
+import { adviceSources } from '../../../shared/adviceWarnings';
 import type { IrrigationRecommendation } from '../../../domain/recommendation';
 import type { ResourceState } from '../types';
 import { PumpControls } from './PumpControls';
@@ -42,7 +39,7 @@ export function RecommendationCard({
                 Calculated water to apply
                 <HelpTooltip
                   label="Calculated water to apply"
-                  text="The recommended water volume for this plot, estimated from soil moisture, plot area and irrigation settings. This is advice, not confirmation that water has been scheduled or delivered."
+                  text="Water estimated for the next recommended irrigation, using forecast crop water use, rainfall, recorded irrigation and plot settings. This is advice, not confirmation of delivery."
                 />
               </span>
             </dt>
@@ -54,7 +51,7 @@ export function RecommendationCard({
                 Recommended time
                 <HelpTooltip
                   label="Recommended time"
-                  text="When the forecast first reaches the tension threshold. This is a recommendation, not a scheduled start. Before approving irrigation, confirm the actual start time and water volume in the irrigation plan."
+                  text="The forecast threshold-crossing time is shown only when irrigation with a positive water amount is recommended. It is not a scheduled start."
                 />
               </span>
             </dt>
@@ -82,13 +79,37 @@ export function RecommendationCard({
       {(recommendation) => {
         if (!recommendation.available) return null;
         const urgency = urgencyPresentation[recommendation.action.urgency];
+        const volume = recommendation.water.recommendedVolumeM3;
+        const crossing =
+          recommendation.timing.firstBreachTimestamp ??
+          recommendation.timing.firstBreachHorizon;
+        const zeroWater =
+          volume === 0 &&
+          !['error', 'unknown'].includes(recommendation.action.urgency);
+        const forecastAdvisory = zeroWater && !!crossing && crossing !== 'none';
+        const recommendsWater =
+          volume != null && volume > 0 && recommendation.action.shouldIrrigate;
+        const timeLabel = recommendsWater
+          ? 'Recommended time'
+          : 'Expected threshold crossing';
+        const timeValue =
+          volume == null
+            ? 'Unavailable'
+            : formatDashboardTime(
+                recommendsWater
+                  ? (recommendation.timing.recommendedStartTimestamp ??
+                      crossing)
+                  : crossing,
+                timezone,
+              );
         const staleSources = adviceSources(
           recommendation.freshness.staleSources,
         );
-        const limitations = adviceLimitations(recommendation.limitations);
         return (
           <>
-            <StatusBadge tone={urgency.tone}>{urgency.label}</StatusBadge>
+            <StatusBadge tone={forecastAdvisory ? 'neutral' : urgency.tone}>
+              {forecastAdvisory ? 'Forecast advisory' : urgency.label}
+            </StatusBadge>
             {recommendation.freshness.stale &&
               (staleSources.length > 0 ||
                 recommendation.freshness.staleSources.length === 0) && (
@@ -100,14 +121,20 @@ export function RecommendationCard({
                   {staleSources.join(', ') || 'Source not specified'}.
                 </p>
               )}
-            {recommendation.action.urgency !== 'none' && (
+            {(zeroWater || recommendation.action.urgency !== 'none') && (
               <h3 className="text-lg font-semibold">
-                {recommendation.action.label}
+                {zeroWater
+                  ? forecastAdvisory
+                    ? 'Threshold crossing expected'
+                    : 'No additional water calculated'
+                  : recommendation.action.label}
               </h3>
             )}
-            <p className="my-3 text-xs leading-relaxed text-gray-600">
-              {recommendation.reason ?? recommendation.condition.message}
-            </p>
+            {!zeroWater && (
+              <p className="my-3 text-xs leading-relaxed text-gray-600">
+                {recommendation.reason ?? recommendation.condition.message}
+              </p>
+            )}
             <dl className="my-4 grid grid-cols-1 sm:grid-cols-3 gap-5 [&_dt]:text-xs [&_dt]:text-gray-600 [&_dd]:mt-2 [&_dd]:font-semibold [&_dd]:wrap-anywhere">
               <div>
                 <dt>
@@ -115,7 +142,7 @@ export function RecommendationCard({
                     Calculated water to apply
                     <HelpTooltip
                       label="Calculated water to apply"
-                      text="The recommended water volume for this plot, estimated from soil moisture, plot area and irrigation settings. This is advice, not confirmation that water has been scheduled or delivered."
+                      text="Water estimated for the next recommended irrigation, using forecast crop water use, rainfall, recorded irrigation and plot settings. This is advice, not confirmation of delivery."
                     />
                   </span>
                 </dt>
@@ -130,20 +157,18 @@ export function RecommendationCard({
               <div>
                 <dt>
                   <span className="inline-flex items-center gap-2">
-                    Recommended time
+                    {timeLabel}
                     <HelpTooltip
-                      label="Recommended time"
-                      text="When the forecast first reaches the tension threshold. This is a recommendation, not a scheduled start. Before approving irrigation, confirm the actual start time and water volume in the irrigation plan."
+                      label={timeLabel}
+                      text={
+                        recommendsWater
+                          ? 'The next recommended irrigation time, paired with the water amount calculated for that event. It updates as conditions change.'
+                          : 'When soil tension is forecast to reach the threshold. This forecast does not recommend applying water when the calculated amount is zero.'
+                      }
                     />
                   </span>
                 </dt>
-                <dd>
-                  {formatDashboardTime(
-                    recommendation.timing.firstBreachTimestamp ??
-                      recommendation.timing.firstBreachHorizon,
-                    timezone,
-                  )}
-                </dd>
+                <dd>{timeValue}</dd>
               </div>
               {plotId && (
                 <div>
@@ -154,19 +179,6 @@ export function RecommendationCard({
                 </div>
               )}
             </dl>
-            {recommendation.action.shouldIrrigate && (
-              <p className="text-xs leading-relaxed text-gray-500">
-                Recommended time and volume are guidance. An approved irrigation
-                plan must confirm the start time and amount.
-              </p>
-            )}
-            {limitations.length > 0 && (
-              <ul className="list-disc pl-5">
-                {limitations.map((limitation, index) => (
-                  <li key={`${index}:${limitation}`}>{limitation}</li>
-                ))}
-              </ul>
-            )}
           </>
         );
       }}

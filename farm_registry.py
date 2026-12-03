@@ -148,7 +148,8 @@ class FarmRegistry:
                 if value is not None:
                     farm[key] = value
             plot = self._new_plot(first_plot.get('name'), first_plot.get('geometry'),
-                                  first_plot.get('area_unit', 'm2'), 1, first_plot.get('crop_type'))
+                                  first_plot.get('area_unit', 'm2'), self.data['next_legacy_id'],
+                                  first_plot.get('crop_type'))
             before = deepcopy(self.data)
             try:
                 self.data.update(farm=farm, plots=[plot], current_plot_id=plot['plot_id'])

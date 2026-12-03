@@ -3,6 +3,7 @@ export const trainingStatuses = [
   'running',
   'finished',
   'error',
+  'waiting_for_data',
 ] as const;
 export type TrainingStatus = (typeof trainingStatuses)[number];
 export interface TrainingReadiness {

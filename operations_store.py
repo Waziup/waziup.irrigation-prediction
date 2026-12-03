@@ -151,6 +151,15 @@ class OperationsStore:
         item["payload"] = json.loads(item.pop("payload_json") or "{}")
         return item
 
+    @staticmethod
+    def _check_reset_target(db, plot_id):
+        # Standalone/legacy operation stores have no spatial tables.
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='app_metadata'").fetchone():
+            return
+        if (db.execute("SELECT 1 FROM app_metadata WHERE key='farm_reset_generation'").fetchone()
+                and not db.execute('SELECT 1 FROM plots WHERE plot_id=?', (str(plot_id),)).fetchone()):
+            raise ValueError('This plot no longer exists. Reload the farm.')
+
     def create_operation(self, *, idempotency_key, plot_id,
                          plot_name="", source="recommendation", mode="manual",
                          status="planned", amount_m3=None, planned_start=None,
@@ -167,6 +176,7 @@ class OperationsStore:
         timestamp = _now()
         with self._connect() as db:
             db.execute("BEGIN IMMEDIATE")
+            self._check_reset_target(db, plot_id)
             existing = db.execute(
                 "SELECT * FROM operations WHERE idempotency_key=?", (idempotency_key,)).fetchone()
             if existing is not None:
@@ -305,7 +315,7 @@ class OperationsStore:
         """Page executable schedules without dashboard limits or future starvation."""
         with self._connect() as db:
             rows = db.execute("""SELECT rowid AS dispatch_cursor, * FROM operations
-                WHERE rowid > ? AND source='schedule'
+                WHERE rowid > ? AND (source='schedule' OR (source='recommendation' AND mode='automatic'))
                 AND status IN ('planned','approved')
                 AND (julianday(planned_start) IS NULL OR julianday(planned_start) <= julianday(?))
                 ORDER BY rowid LIMIT ?""",
@@ -348,10 +358,12 @@ class OperationsStore:
         credited until it reaches ``verified``; ordinary completed operations
         retain compatibility for installations without a confirmation meter.
         Verified operations use measured delivered volume when it is present.
+        Return each contribution with its recorded completion/verification
+        timestamp so callers can apply it before subsequent weather intervals.
         """
         if since is None:
             return {"volume_m3": 0.0, "operation_count": 0,
-                    "since": None, "until": None}
+                    "since": None, "until": None, "deliveries": []}
 
         def normalized_timestamp(value):
             if isinstance(value, datetime):
@@ -368,13 +380,12 @@ class OperationsStore:
             raise ValueError("until must not be earlier than since")
 
         with self._connect() as db:
-            row = db.execute("""
-                SELECT COALESCE(SUM(
-                           CASE WHEN o.status = 'verified'
-                             THEN COALESCE(applied.delivered_m3, o.amount_m3)
-                             ELSE o.amount_m3
-                           END), 0.0) AS volume_m3,
-                       COUNT(*) AS operation_count
+            rows = db.execute("""
+                SELECT o.operation_id, applied.applied_at,
+                       CASE WHEN o.status = 'verified'
+                         THEN COALESCE(applied.delivered_m3, o.amount_m3)
+                         ELSE o.amount_m3
+                       END AS volume_m3
                 FROM operations AS o
                 JOIN (
                     SELECT operation_id,
@@ -409,10 +420,15 @@ class OperationsStore:
                   AND o.amount_m3 > 0
                   AND applied.applied_at > ?
                   AND applied.applied_at <= ?
-            """, (str(plot_id), start, end)).fetchone()
+                ORDER BY applied.applied_at, o.operation_id
+            """, (str(plot_id), start, end)).fetchall()
+        deliveries = [{"operation_id": row["operation_id"],
+                       "timestamp": row["applied_at"],
+                       "volume_m3": float(row["volume_m3"] or 0.0)} for row in rows]
         return {
-            "volume_m3": float(row["volume_m3"] or 0.0),
-            "operation_count": int(row["operation_count"] or 0),
+            "volume_m3": sum(delivery["volume_m3"] for delivery in deliveries),
+            "operation_count": len(deliveries),
+            "deliveries": deliveries,
             "since": start,
             "until": end,
         }
@@ -457,6 +473,7 @@ class OperationsStore:
         alert_id = f"alert-{uuid.uuid4().hex[:16]}"
         with self._connect() as db:
             db.execute("BEGIN IMMEDIATE")
+            self._check_reset_target(db, plot_id)
             existing = db.execute("SELECT * FROM alerts WHERE idempotency_key=?", (idempotency_key,)).fetchone()
             if existing is not None:
                 db.commit(); return self._alert(existing), False
