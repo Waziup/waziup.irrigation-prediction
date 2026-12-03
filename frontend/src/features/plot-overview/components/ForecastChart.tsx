@@ -309,13 +309,15 @@ export function ForecastChart({
           )}
         </>
       )}
-      {domain && range && (
-        <ChartTimeline
-          domain={domain}
-          range={range}
-          onChange={setCustomRange}
-        />
-      )}
+      {domain &&
+        range &&
+        domain.end - domain.start > range.end - range.start + 1 && (
+          <ChartTimeline
+            domain={domain}
+            range={range}
+            onChange={setCustomRange}
+          />
+        )}
     </section>
   );
 }
