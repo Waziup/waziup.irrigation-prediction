@@ -16,13 +16,6 @@ export function PhenologySettingsForm({
         error={e.initialGdd}
       />
       <Field
-        label="Training window start (ISO date/time, optional)"
-        value={d.startDate}
-        onChange={(v) => update('startDate', v)}
-        error={e.startDate}
-        hint="Preserved independently of planting date. Empty uses the backend default for a new plot."
-      />
-      <Field
         label="Training period (days)"
         type="number"
         min={1}

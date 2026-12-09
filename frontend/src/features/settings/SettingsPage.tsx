@@ -214,7 +214,13 @@ function SettingsEditor({
     } catch (error) {
       const original =
         error instanceof SettingsSaveError ? error.original : error;
-      if (original instanceof ApiError) setErrors(original.fieldErrors);
+      if (original instanceof ApiError) {
+        const { start_date, ...fields } = original.fieldErrors;
+        setErrors({
+          ...fields,
+          ...(start_date ? { startDate: start_date } : {}),
+        });
+      }
     } finally {
       saveLock.current = false;
     }

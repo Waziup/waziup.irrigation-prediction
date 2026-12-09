@@ -383,19 +383,27 @@ def prepare_data(plot, *, training=True):
         else:
             data.index = data.index.tz_convert(timezone_name)
     else:
-        from training_data_policy import HISTORY_DAYS, select_sensor_window
-        plot.training_data_report = {"stage": "discovering_history"}
+        from training_data_policy import training_history_start, select_sensor_window
+        requested_start = getattr(plot, 'start_date', '') if training else ''
+        history_now = pd.Timestamp.now(tz='UTC')
+        cutoff = training_history_start(requested_start, timezone_name=timezone_name, now=history_now)
+        if training:
+            plot.training_data_report = {"stage": "discovering_history",
+                                         "requested_start": requested_start or None,
+                                         "fetch_start": cutoff.isoformat()}
         ids = list(dict.fromkeys(plot.device_and_sensor_ids_moisture + plot.device_and_sensor_ids_temp))
         histories = {}
-        cutoff = pd.Timestamp.now(tz='UTC') - pd.Timedelta(days=HISTORY_DAYS)
         for channel in ids:
             first = plot.load_data_api(channel, "sensors", None, limit=1)
             logging.getLogger(__name__).info(
                 "training.history_discovery channel=%s first=%s", channel,
                 first[0].get('time') if isinstance(first, list) and first and isinstance(first[0], dict) else None)
             histories[channel] = plot.load_data_api(channel, "sensors", cutoff)
-        data, plot.training_data_report = select_sensor_window(
-            histories, tension_ids=plot.device_and_sensor_ids_moisture, sampling_minutes=Sample_rate)
+        data, history_report = select_sensor_window(
+            histories, tension_ids=plot.device_and_sensor_ids_moisture, sampling_minutes=Sample_rate,
+            start_date=requested_start, timezone_name=timezone_name, now=history_now)
+        if training:
+            plot.training_data_report = history_report
         # Preserve the physical observations before interpolation for actuation gates.
         raw = []
         for channel, records in histories.items():
@@ -422,6 +430,20 @@ def prepare_data(plot, *, training=True):
     # Convert index
     data.index = pd.to_datetime(data.index, utc=True)
     data.index = data.index.tz_convert(timezone_name)
+
+    if plot.load_data_from_csv and training:
+        from training_data_policy import training_history_start, InsufficientTrainingData
+        requested_start = getattr(plot, 'start_date', '')
+        if requested_start:
+            history_now = pd.Timestamp.now(tz='UTC')
+            cutoff = training_history_start(requested_start, timezone_name=timezone_name, now=history_now)
+            data = data.loc[(data.index >= cutoff) & (data.index <= history_now)]
+        if data.empty:
+            raise InsufficientTrainingData('No sensor readings in the selected training period.')
+        plot.training_data_report = dict(
+            requested_start=requested_start or None,
+            start=data.index.min().isoformat(), end=data.index.max().isoformat(),
+            complete_rows=int(data.notna().all(axis=1).sum()))
         
     # Impute gaps in data
     if plot.load_data_from_csv:

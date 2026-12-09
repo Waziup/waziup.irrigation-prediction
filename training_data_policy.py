@@ -1,4 +1,4 @@
-"""Bounded sensor-history selection and chronological training validation."""
+"""Optional manual history selection and chronological training validation."""
 import logging
 import math
 
@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 
 LOG = logging.getLogger(__name__)
-HISTORY_DAYS = 90  # Bound gateway transfer, weather requests and Pi memory.
+HISTORY_DAYS = 90  # Default automatic history; explicit dates override it.
 MAX_INTERPOLATION_HOURS = 6
 
 
@@ -40,10 +40,32 @@ def _short_gap_interpolation(series, max_missing):
     return filled.mask(missing & (runs > max_missing))
 
 
-def select_sensor_window(channels, *, tension_ids=(), sampling_minutes=60, now=None):
+def training_history_start(value=None, *, timezone_name='UTC', now=None):
+    """Use the explicit plot-local date, or default to the last 90 days."""
+    now = pd.Timestamp.now(tz='UTC') if now is None else pd.Timestamp(now)
+    now = now.tz_localize('UTC') if now.tzinfo is None else now.tz_convert('UTC')
+    cutoff = now - pd.Timedelta(days=HISTORY_DAYS)
+    if value is None or (isinstance(value, str) and not value.strip()):
+        return cutoff
+    try:
+        start = pd.Timestamp(value)
+        if pd.isna(start):
+            raise ValueError('Missing timestamp')
+        start = (start.tz_localize(timezone_name, ambiguous='raise', nonexistent='raise')
+                 if start.tzinfo is None else start.tz_convert(timezone_name))
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise InsufficientTrainingData('Training data start date must be a valid date.') from exc
+    if start > now:
+        raise InsufficientTrainingData('Training data start date cannot be in the future.')
+    return start.tz_convert('UTC')
+
+
+def select_sensor_window(channels, *, tension_ids=(), sampling_minutes=60, now=None,
+                         start_date=None, timezone_name='UTC'):
     """Align independent channels without fabricating readings across outages."""
     now = pd.Timestamp.now(tz='UTC') if now is None else pd.Timestamp(now)
     now = now.tz_localize('UTC') if now.tzinfo is None else now.tz_convert('UTC')
+    cutoff = training_history_start(start_date, timezone_name=timezone_name, now=now)
     frames, stats = {}, {}
     for channel, records in channels.items():
         if records is not None and not isinstance(records, list):
@@ -61,15 +83,21 @@ def select_sensor_window(channels, *, tension_ids=(), sampling_minutes=60, now=N
             values = values.mask(values == -127)  # Invalid temperature sentinel in exported nodes.
         series = pd.Series(values.to_numpy(), index=pd.DatetimeIndex(times))
         series = series[~series.index.isna()]
-        series = series.loc[(series.index >= now - pd.Timedelta(days=HISTORY_DAYS)) & (series.index <= now)]
+        series = series.loc[(series.index >= cutoff) & (series.index <= now)]
         series = series.groupby(level=0).mean().sort_index()
         valid = series.dropna()
         stats[channel] = {'returned': len(frame), 'valid': len(valid),
                           'first': str(valid.index.min()), 'last': str(valid.index.max())}
         LOG.info('training.sensor_history channel=%s stats=%s', channel, stats[channel])
         if valid.empty:
-            raise InsufficientTrainingData(f"No valid recent readings for {channel} within {HISTORY_DAYS} days.")
-        frames[channel] = series.resample(f'{sampling_minutes}min').mean()
+            raise InsufficientTrainingData(
+                f"No valid readings for {channel} in the selected training period "
+                f"({cutoff.isoformat()} onward). Check the selected sensors and date, "
+                "or leave the date empty for automatic selection.")
+        resampled = series.resample(f'{sampling_minutes}min').mean()
+        frames[channel] = resampled.loc[resampled.index >= cutoff] if start_date else resampled
+        if frames[channel].dropna().empty:
+            raise InsufficientTrainingData(f'No complete sampling interval for {channel} in the selected training period.')
     if not frames:
         raise InsufficientTrainingData('Select tension and temperature sensors before training.')
     first = max(s.dropna().index.min() for s in frames.values())
@@ -88,6 +116,8 @@ def select_sensor_window(channels, *, tension_ids=(), sampling_minutes=60, now=N
     report = dict(sensors=stats, start=aligned.index[0].isoformat(),
                   end=aligned.index[-1].isoformat(), hourly_rows=len(aligned),
                   complete_rows=int(aligned.notna().all(axis=1).sum()), observed_complete_rows=observed_complete_rows,
-                  history_cap_days=HISTORY_DAYS)
+                  history_cap_days=None if start_date else HISTORY_DAYS, requested_start=start_date or None,
+                  selection_mode='manual' if start_date else 'automatic',
+                  fetch_start=cutoff.isoformat())
     LOG.info('training.window_selected %s', report)
     return aligned, report

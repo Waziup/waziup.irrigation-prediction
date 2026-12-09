@@ -939,15 +939,14 @@ def _set_config_update(url, body, currentPlot):
     currentPlot.look_ahead_time = _parse_float(
         _get_first('lookahead'), "look_ahead_time", errors, 0.0)
 
-    # Legacy CSV/debug start only. Live training discovers sensor history;
-    # never silently restrict a newly configured plot to today's readings.
-    currentPlot.start_date = _get_first(
-        'start', getattr(currentPlot, 'start_date', ''))
+    # Optional lower bound for training; blank retains automatic discovery.
+    currentPlot.start_date = parse_qs(body.decode('utf-8'), keep_blank_values=True).get(
+        'start', [getattr(currentPlot, 'start_date', '')])[0].strip()
     try:
-        if currentPlot.start_date:
-            parser.parse(currentPlot.start_date)
-    except Exception:
-        errors["start_date"] = "Start date must be a valid ISO timestamp."
+        from training_data_policy import training_history_start
+        training_history_start(currentPlot.start_date, timezone_name=TimeUtils.for_plot(currentPlot))
+    except (ValueError, TypeError) as exc:
+        errors["start_date"] = str(exc)
 
     currentPlot.period = _parse_int(_get_first('period'), "period", errors, 1)
     currentPlot.soil_type = _get_first('soil')
