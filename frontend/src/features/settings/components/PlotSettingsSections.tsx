@@ -86,6 +86,7 @@ export function PlotSettingsSections({
                 'areaUnit',
                 'cropType',
                 'plantingDate',
+                'startDate',
               ])}
             >
               <p className="col-span-full -mt-3 mb-1 text-xs text-[#66776d]">
@@ -98,7 +99,6 @@ export function PlotSettingsSections({
             </SettingsSection>
             {(props.errors.zoneName ||
               props.errors.initialGdd ||
-              props.errors.startDate ||
               props.errors.period) && (
               <SettingsSection
                 disabled={!available || disabled}

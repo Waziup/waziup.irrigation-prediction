@@ -41,6 +41,14 @@ export function CropSettingsForm({
         onChange={(v) => update('plantingDate', v)}
         error={e.plantingDate}
       />
+      <Field
+        label="Training data start date (optional)"
+        type="date"
+        value={d.startDate.slice(0, 10)}
+        onChange={(v) => update('startDate', v)}
+        error={e.startDate}
+        hint="Use sensor readings from this date onward."
+      />
     </>
   );
 }

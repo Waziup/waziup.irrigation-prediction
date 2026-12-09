@@ -21,7 +21,10 @@ FIELDS = ('best_model', 'best_exp', 'data_scaler', 'use_pycaret', 'model_artifac
 
 def configuration_digest(plot):
     reader = getattr(plot, 'read_config', None)
-    config = reader() if callable(reader) else getattr(plot, 'config', {})
+    config = dict(reader() if callable(reader) else getattr(plot, 'config', {}))
+    # A fitting-history preference does not change an already fitted model's
+    # inference contract. It takes effect at the next training run.
+    config.pop('Start_date', None)
     value = {'plot_id': str(getattr(plot, 'stable_id', None) or plot.id),
              'config': config, 'timezone': getattr(plot, 'timezone', None),
              'csv': getattr(plot, 'load_data_from_csv', False),

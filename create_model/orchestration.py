@@ -186,8 +186,11 @@ def data_pipeline(plot, training=True):
     report = dict(getattr(plot, 'training_data_report', {}) or {})
     report.update(prepared_rows=before, forecast_history_rows=len(plot.forecast_history),
                   usable_model_rows=len(plot.data),
+                  model_start=plot.data.index.min().isoformat() if not plot.data.empty else None,
+                  model_end=plot.data.index.max().isoformat() if not plot.data.empty else None,
                   rows_removed=before-len(plot.data), validation_rows=int(int(len(plot.data)*.64)*.9))
-    plot.training_data_report = report
+    if training:
+        plot.training_data_report = report
     if training:
         check_training_rows(len(plot.data), Forecast_horizon_periods)
 
