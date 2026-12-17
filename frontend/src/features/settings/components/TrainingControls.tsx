@@ -70,14 +70,25 @@ export function TrainingControls({
               Checking training status…
             </p>
           )}
-          {state && state.status !== 'idle' && state.status !== 'finished' && (
+          {running ? (
             <p className="my-3 leading-relaxed text-gray-600">
-              {state.status === 'waiting_for_data'
-                ? 'Waiting for enough usable sensor history.'
-                : `Training status: ${running ? 'running' : state.status}.`}
+              Training runs in the background. It starts by itself after the
+              settings are saved and after the app restarts. It can take a
+              while; predictions appear on the plot page when it finishes. You
+              can leave this page.
             </p>
+          ) : (
+            state &&
+            state.status !== 'idle' &&
+            state.status !== 'finished' && (
+              <p className="my-3 leading-relaxed text-gray-600">
+                {state.status === 'waiting_for_data'
+                  ? 'Waiting for enough usable sensor history.'
+                  : `Training status: ${state.status}.`}
+              </p>
+            )
           )}
-          {state?.status === 'finished' && (
+          {!running && state?.status === 'finished' && (
             <p className="my-3 leading-relaxed text-gray-600">
               {state.recommendationAvailable
                 ? 'Training finished; a recommendation is available.'
@@ -107,23 +118,30 @@ export function TrainingControls({
         )}
       </div>
       <div className="flex shrink-0 flex-wrap gap-3">
-        {!finished && (
-          <button
-            className="min-h-11 cursor-pointer rounded-md border border-[#365e46] px-4 py-2.5 disabled:cursor-default disabled:opacity-55 bg-[#f5f9f3] text-[#315f48] hover:bg-[#e8f5e6]"
-            type="button"
-            disabled={!!unavailable}
-            onClick={onStart}
-          >
-            {startPending
-              ? 'Starting training…'
-              : running
-                ? 'Training…'
+        <button
+          className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-[#365e46] px-4 py-2.5 disabled:cursor-default disabled:opacity-55 bg-[#f5f9f3] text-[#315f48] hover:bg-[#e8f5e6]"
+          type="button"
+          disabled={!!unavailable}
+          aria-busy={running || startPending}
+          onClick={onStart}
+        >
+          {(running || startPending) && (
+            <span
+              aria-hidden="true"
+              className="size-4 animate-spin rounded-full border-2 border-current border-t-transparent"
+            />
+          )}
+          {startPending
+            ? 'Starting training…'
+            : running
+              ? 'Training in background…'
+              : finished
+                ? 'Model trained'
                 : state?.status === 'error' ||
                     state?.status === 'waiting_for_data'
                   ? 'Train again'
                   : `Train ${plotName}`}
-          </button>
-        )}
+        </button>
         {(error || startError) && (
           <button
             className="min-h-11 cursor-pointer rounded-md border border-[#365e46] px-4 py-2.5 disabled:cursor-default disabled:opacity-55 bg-[#f5f9f3] text-[#315f48] hover:bg-[#e8f5e6]"

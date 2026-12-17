@@ -1,4 +1,4 @@
-import { chartWindow, selectChartRows } from '../chart/views';
+import { recentWindow, selectChartRows } from '../chart/views';
 import { clampRange, panRange, type TimeRange } from '../chart/navigation';
 import { ChartTimeline } from './ChartTimeline';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -172,22 +172,10 @@ export function ForecastChart({
       globalThis.removeEventListener('focus', refresh);
     };
   }, []);
-  const recent = useMemo(() => {
-    const current = chartWindow(old, forecast, 'recent', now, null, timezone);
-    if (current.history || forecast || !old) return current;
-    const latest = Math.max(
-      ...old.timestamps.map(Date.parse).filter((time) => time <= now),
-    );
-    return Number.isFinite(latest)
-      ? {
-          ...current,
-          history: selectChartRows(
-            old,
-            (time) => time <= latest && time >= latest - 7 * 86400000,
-          ),
-        }
-      : current;
-  }, [old, forecast, now, timezone]);
+  const recent = useMemo(
+    () => recentWindow(old, forecast, now, timezone),
+    [old, forecast, now, timezone],
+  );
   const fullHistory = useMemo(
     () => selectChartRows(old, (time) => time <= now),
     [old, now],
@@ -231,7 +219,7 @@ export function ForecastChart({
           selectedWindow.history,
           selectedWindow.prediction,
           timezone,
-          { showVwc: false, now },
+          { now },
         )
       : null;
   if (configuration && range) {
@@ -280,6 +268,17 @@ export function ForecastChart({
       {history.status !== 'loading' && !old && forecast && (
         <p className="my-3 leading-relaxed text-gray-600" role="status">
           Observations unavailable. Showing forecast only.
+        </p>
+      )}
+      {recent.staleSince && (
+        <p className="my-3 leading-relaxed text-gray-600" role="status">
+          No current sensor readings. Showing the last forecast, made from the
+          readings up to{' '}
+          {formatDashboardTime(
+            new Date(Date.parse(recent.staleSince)).toISOString(),
+            timezone,
+          )}
+          .
         </p>
       )}
       {prediction.status !== 'loading' && old && !forecast && !incompatible && (

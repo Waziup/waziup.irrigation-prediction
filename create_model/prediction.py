@@ -209,6 +209,22 @@ def generate_predictions_nn(best_model_nn, features, start, end, interval_minute
     return predictions
 
 
+# Cut passed time from predictions, but only while the sensor data is from today
+def cut_past_predictions(predictions, latest_sensor_timestamp, timezone_name, now=None):
+    """Drop forecast rows before the current hour if the sensor data is from today.
+
+    The forecast starts at the latest usable sensor reading. If that reading is
+    from an earlier day, the forecast may lie entirely in the past and cutting
+    it would leave nothing, so the old forecast is kept for display instead.
+    """
+    now = pd.Timestamp.now(tz=timezone_name) if now is None else pd.Timestamp(now).tz_convert(timezone_name)
+    latest = pd.Timestamp(latest_sensor_timestamp).tz_convert(timezone_name)
+    if latest.date() != now.date():
+        print("Latest sensor data is from", latest, "(not today): keeping the old predictions.")
+        return predictions
+    return predictions.loc[now.floor('H'):]
+
+
 # Exponential weighting function, to be used in align_with_latest_sensor_values
 def exponential_weights(length):
     """

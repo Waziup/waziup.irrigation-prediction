@@ -1,3 +1,4 @@
+import { DATA_REFRESH_MS } from '../../shared/refresh';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { ApiError } from '../../api/errors';
 import type { ReactNode } from 'react';
@@ -35,7 +36,7 @@ export function FarmContextProvider({ children }: { children: ReactNode }) {
     retry: false,
     staleTime: 30_000,
     refetchOnWindowFocus: true,
-    refetchInterval: 60_000,
+    refetchInterval: DATA_REFRESH_MS,
     refetchIntervalInBackground: false,
   });
   const unconfirmed =

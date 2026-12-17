@@ -1,3 +1,4 @@
+import { DATA_REFRESH_MS } from '../../shared/refresh';
 import { BoundarySettingsEntry } from './components/BoundarySettingsEntry';
 import { PlotRemoval } from './components/PlotRemoval';
 import { FarmManagement } from './components/FarmManagement';
@@ -129,7 +130,7 @@ function SettingsEditor({
     queryFn: ({ signal }) => sensorApi.getDevices({ signal }, plotId),
     retry: false,
     staleTime: 60_000,
-    refetchInterval: 60_000,
+    refetchInterval: DATA_REFRESH_MS,
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
   });
@@ -211,6 +212,9 @@ function SettingsEditor({
       setDraft(confirmed);
       setMessage(result.result.message);
       setErrors({});
+      // The backend starts training after a save: show it without waiting
+      // for the next status poll.
+      void training.status.refetch();
     } catch (error) {
       const original =
         error instanceof SettingsSaveError ? error.original : error;
@@ -295,7 +299,9 @@ function SettingsEditor({
           </div>
           {running && (
             <p className="my-3 leading-relaxed text-gray-600" role="status">
-              Training is running. Settings are read-only until it finishes.
+              Settings are saved. The model is training in the background, so
+              settings are read-only until it finishes. You can leave this page;
+              predictions appear on the plot page afterwards.
             </p>
           )}
           <fieldset className="m-0 grid min-w-0 gap-5 border-0 p-0">
@@ -306,8 +312,9 @@ function SettingsEditor({
                   {' '}
                   <div className="flex flex-wrap gap-3">
                     <button
-                      className="min-h-11 cursor-pointer rounded-md border border-[#365e46] px-4 py-2.5 disabled:cursor-default disabled:opacity-55 bg-[#315f48] text-white hover:bg-[#244b37]"
+                      className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-[#365e46] px-4 py-2.5 disabled:cursor-default disabled:opacity-55 bg-[#315f48] text-white hover:bg-[#244b37]"
                       type="submit"
+                      aria-busy={save.isPending || !!running}
                       disabled={
                         pending ||
                         !!running ||
@@ -316,9 +323,17 @@ function SettingsEditor({
                         (baseline.configured && !dirty)
                       }
                     >
+                      {(save.isPending || running) && (
+                        <span
+                          aria-hidden="true"
+                          className="size-4 animate-spin rounded-full border-2 border-current border-t-transparent"
+                        />
+                      )}
                       {save.isPending
-                        ? 'Saving and verifying…'
-                        : 'Save all plot settings'}
+                        ? 'Saving…'
+                        : running
+                          ? 'Saved · training in background…'
+                          : 'Save all plot settings'}
                     </button>
                     <Link
                       to="/dashboard"

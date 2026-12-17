@@ -13,6 +13,20 @@
             "console": "integratedTerminal",
             "justMyCode": false,
             "subProcess": false
+        },
+        {
+            // Attach to the app running in Docker on the gateway (debugpy on port 5678).
+            // Use with an SSH tunnel: ssh -N -L 5678:127.0.0.1:5678 <user>@<pi-ip>
+            "name": "Python: Attach to gateway container",
+            "type": "debugpy",
+            "request": "attach",
+            "connect": { "host": "localhost", "port": 5678 },
+            "pathMappings": [
+                { "localRoot": "${workspaceFolder}", "remoteRoot": "/root/src" }
+            ],
+            "justMyCode": false,
+            // Mirror the app's print/log output into the Debug Console while attached.
+            "redirectOutput": true
         }
     ]
 }

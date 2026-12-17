@@ -1,3 +1,4 @@
+import { DATA_REFRESH_MS } from '../../../shared/refresh';
 import { useQuery } from '@tanstack/react-query';
 import { farmMapApi } from '../api/farmMapApi';
 import { useFarmContext } from '../../farm-context/FarmContext';
@@ -54,7 +55,7 @@ export function useFarmMap() {
     retry: false,
     staleTime: 0,
     refetchOnWindowFocus: true,
-    refetchInterval: 60_000,
+    refetchInterval: DATA_REFRESH_MS,
     refetchIntervalInBackground: false,
   });
 }

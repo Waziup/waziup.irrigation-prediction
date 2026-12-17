@@ -1,3 +1,4 @@
+import { DATA_REFRESH_MS } from '../../../shared/refresh';
 import { useQuery } from '@tanstack/react-query';
 import { farmApi } from '../../../api/farmApi';
 import { ApiError } from '../../../api/errors';
@@ -62,7 +63,7 @@ export function useFarmDashboard() {
                 (plot) => plot.equipment.state === 'unconfirmed',
               )
             ? 15_000
-            : 60_000,
+            : DATA_REFRESH_MS,
     refetchIntervalInBackground: false,
   });
 }

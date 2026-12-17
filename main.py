@@ -72,7 +72,10 @@ SENSOR_REGISTRY_PATH = os.path.join(PATH, "config", "sensor_registry.json")
 TENSION_SENSOR_KEYWORDS = ("tension", "tensiometer", "cbar", "cb", "kpa")
 VWC_SENSOR_KEYWORDS = ("vwc", "volumetric", "capacitive", "cap")
 
-Auto_start_training = False  # TODO: set to false for production, then training is only started when user clicks on "start training" in UI, otherwise it is started directly when config is present, which can lead to long waiting times on page load if training is heavy
+# At startup, train every configured plot whose fitted model could not be
+# restored, so predictions return after a container or gateway restart.
+# Training runs in the background; the HTTP server is up before it starts.
+Auto_start_training = True
 # ---------------------#
 
 
@@ -1331,12 +1334,35 @@ def setConfig(url, body):
                         payload = json.loads(response[1])
                         payload.update(plot_id=plot_id, config_version=store.plot_config_version(plot_id))
                         response = response[0], _json_bytes(payload), response[2]
-            return response
+                if response[0] < 400:
+                    # Return the stored settings with the save, read in the
+                    # same transaction: the editor then needs no second
+                    # request, so the save finishes with this one response.
+                    saved = _return_plot_config(plot)
+                    if saved[0] == 200:
+                        payload = json.loads(response[1])
+                        payload["saved_settings"] = json.loads(saved[1])
+                        response = response[0], _json_bytes(payload), response[2]
         except BaseException:
             for name, value in snapshot.items():
                 setattr(plot, name, value)
             plot_manager._registry.reload()
             raise
+    if response[0] != 200:
+        return response
+    # Saved settings change the model's inputs: train again in the background.
+    started, missing = _start_training_in_background(plot, "settings_saved")
+    payload = json.loads(response[1])
+    payload["training"] = {"status": started, "missing": missing}
+    if started == "started":
+        payload["message"] = (
+            "Configuration has been successfully saved! Training started in "
+            "the background; predictions appear when it finishes.")
+    elif started == "missing":
+        payload["message"] = (
+            "Configuration has been successfully saved! Training not started; "
+            "missing: " + ", ".join(missing) + ".")
+    return 200, _json_bytes(payload), response[2]
 
 
 usock.routerPOST("/api/setConfig", setConfig)
@@ -2114,6 +2140,23 @@ usock.routerPOST('/api/saveBoundary', saveBoundary)
 # Get latest values for dashboard
 
 
+def _dashboard_vwc_percent(plot, tension):
+    """VWC in % for the latest tension reading, whatever its age.
+
+    None when the plot's retention curve cannot be used, so a bad curve
+    empties only the VWC card instead of failing all current readings.
+    """
+    try:
+        value = create_model.calc_volumetric_water_content_single_value(
+            tension, plot)
+    except (KeyError, TypeError, ValueError, IndexError, FileNotFoundError):
+        logging.getLogger(__name__).warning(
+            "VWC unavailable for plot %s: retention curve unusable",
+            getattr(plot, "stable_id", plot.id), exc_info=True)
+        return None
+    return round(value * 100, 2) if np.isfinite(value) else None
+
+
 def getValuesForDashboard(url, body):
     currentPlot, requested_id = _training_request_plot(url)
     if currentPlot is None:
@@ -2163,12 +2206,7 @@ def getValuesForDashboard(url, body):
         vwc_direct = _numeric_average(vwc_values)
         vwc_derived = None
         if tension_average is not None:
-            vwc_derived = round(
-                create_model.calc_volumetric_water_content_single_value(
-                    tension_average, currentPlot
-                ) * 100,
-                2,
-            )
+            vwc_derived = _dashboard_vwc_percent(currentPlot, tension_average)
         vwc_average = vwc_direct if vwc_direct is not None else vwc_derived
 
         dashboard_data = {
@@ -2199,12 +2237,7 @@ def getValuesForDashboard(url, body):
         if _is_tension_kind(currentPlot.sensor_kind):
             vwc_average = None
             if moisture_average is not None:
-                vwc_average = round(
-                    create_model.calc_volumetric_water_content_single_value(
-                        moisture_average, currentPlot
-                    ) * 100,
-                    2,
-                )
+                vwc_average = _dashboard_vwc_percent(currentPlot, moisture_average)
             dashboard_data = {
                 "temp_average": temp_average,
                 "moisture_average": moisture_average,
@@ -2274,6 +2307,29 @@ def _debug_replay_module():
             raise
         return None
     return debug_replay
+
+
+def _chart_vwc_series(plot, tension_values):
+    """Return VWC fractions for a soil-tension chart series, one per value.
+
+    Uses the plot's soil-water retention curve and the same conversion as the
+    dashboard reading and the forecast (create_model.soil). Gaps become None.
+    None if the curve is unusable.
+    """
+    try:
+        config = plot.config or plot.read_config()
+        curve = sorted(
+            (float(point['Soil tension']), float(point['VWC']))
+            for point in config['Soil_water_retention_curve'])
+        tensions = np.array(
+            [np.nan if value is None else value for value in tension_values],
+            dtype=float)
+        converted = create_model.soil_tension_to_volumetric_water_content_spline(
+            tensions, curve)
+    except (KeyError, TypeError, ValueError, IndexError):
+        return None
+    return [round(float(value), 4) if np.isfinite(value) else None
+            for value in np.atleast_1d(converted)]
 
 
 def getHistoricalChartData(url, body):
@@ -2420,6 +2476,10 @@ def getHistoricalChartData(url, body):
         "timestamps": f_data_time,
         "temperatureSeries": f_data_temp,
         "moistureSeries": f_data_moisture,
+        # Soil water content derived from the observed tension
+        "moistureSeriesVol": (
+            _chart_vwc_series(currentPlot, f_data_moisture)
+            if _is_tension_kind(currentPlot.sensor_kind) else None),
         "unit": currentPlot.sensor_unit,
         "kind": "tension" if _is_tension_kind(currentPlot.sensor_kind) else currentPlot.sensor_kind,
         "threshold_cbar": active_threshold,
@@ -2696,11 +2756,14 @@ def getPredictionChartData(url, body):
     chart_data["forecast_horizons_available"] = available_horizons
     chart_data["forecast_horizon_max_hours"] = max_hours
 
-    # Conditionally add 'moistureSeriesVol' if available
-    # and 'f_data_moisture_vol' in locals() and f_data_moisture_vol is not None:
+    # Soil water content of the forecast, as calculated by the model pipeline.
+    # Plots with sensor kind "both" have no such column: derive it here.
     if is_tension_kind:
-        f_data_moisture_vol = data_pred["smoothed_values_vol"].tolist()
-        chart_data["moistureSeriesVol"] = f_data_moisture_vol
+        if "smoothed_values_vol" in data_pred:
+            chart_data["moistureSeriesVol"] = data_pred["smoothed_values_vol"].tolist()
+        else:
+            chart_data["moistureSeriesVol"] = _chart_vwc_series(
+                currentPlot, f_data_moisture)
 
     currentPlot.model_snapshot = chart_data
 
@@ -3674,10 +3737,11 @@ def isTrainingReady(url, body):
     cache_status = getattr(current_plot, "pipeline_cache_status", "empty")
     reason = getattr(current_plot, "pipeline_cache_reason", None)
 
-    if finished:
-        status = "finished"
-    elif running:
+    # Running first: a retraining plot keeps its previous model meanwhile.
+    if running:
         status = "running"
+    elif finished:
+        status = "finished"
     elif cache_status == "waiting_for_data":
         status = "waiting_for_data"
     elif cache_status == "error":
@@ -3737,6 +3801,67 @@ def _training_prerequisites(plot):
     return missing
 
 
+def _training_enabled():
+    state = create_model.state
+    return bool(state.Perform_training) and not (
+        state.SkipTraining or state.SkipDataPreprocessing)
+
+
+def _start_training_in_background(plot, reason):
+    """Start (re)training a plot without blocking the caller.
+
+    Returns (status, missing): "started", "running" (already training),
+    "missing" (prerequisites incomplete, listed in missing) or "disabled".
+    training_thread.start first waits for a running prediction cycle, so it
+    runs in its own thread. The plot is marked as training at once: the next
+    status request already reports it, and a second start or settings save
+    is refused meanwhile.
+    """
+    if not _training_enabled() or getattr(plot, "_farm_data_cleared", False):
+        return "disabled", []
+    if getattr(plot, "currently_training", False):
+        return "running", []
+    missing = _training_prerequisites(plot)
+    if missing:
+        return "missing", missing
+    _launch_training(plot, reason)
+    return "started", []
+
+
+def _launch_training(plot, reason):
+    """Mark the plot as training and run training_thread.start in a thread.
+
+    training_thread.start stops and joins the plot's prediction worker. That
+    worker can wait for the shared model lock while another plot trains, so
+    a request thread must never call it directly: the request would stay
+    open until that other training ends.
+    """
+    plot.currently_training = True
+    plot.pipeline_cache_status = "running"
+    plot.pipeline_cache_reason = None
+
+    def run():
+        try:
+            training_thread.start(plot)
+        except Exception as exc:
+            plot.currently_training = False
+            plot.pipeline_cache_status = "error"
+            plot.pipeline_cache_reason = f"Training could not be started: {exc}"
+            logging.getLogger(__name__).exception(
+                "Training start (%s) failed for plot %s", reason,
+                getattr(plot, "stable_id", plot.id))
+
+    threading.Thread(target=run, daemon=True,
+                     name=f"TrainingStart_{getattr(plot, 'stable_id', plot.id)}").start()
+    _trace_event(
+        "training.started", plot, trigger=reason,
+        data_source="csv" if plot.load_data_from_csv else "gateway",
+        moisture_sensors=plot.device_and_sensor_ids_moisture,
+        temperature_sensors=plot.device_and_sensor_ids_temp,
+        threshold_mode=getattr(plot, "threshold_mode", "static"),
+    )
+
+
 def startTraining(url, body):
     plot, requested_id = _training_request_plot(url)
     if plot is None:
@@ -3756,22 +3881,17 @@ def startTraining(url, body):
         payload = {"status": "error", "message": "Training prerequisites missing",
                    "missing": missing}
         return 409, bytes(json.dumps(payload), "utf8"), []
+    # Answer at once; training starts in its own thread. The replay check
+    # reads currently_training, which _launch_training sets before returning.
     if replay is not None:
         # Starting training and advancing the replay share a lock: otherwise
         # two concurrent UI requests could reveal future rows during fitting.
         with _replay_control_lock:
             if replay["busy"] or replay["now"] != replay["start"] or plot.currently_training:
                 return 409, _json_bytes({"status": "error", "message": "Replay is busy or has advanced; reset before training."}), []
-            training_thread.start(plot)
+            _launch_training(plot, "button")
     else:
-        training_thread.start(plot)
-    _trace_event(
-        "training.started", plot,
-        data_source="csv" if plot.load_data_from_csv else "gateway",
-        moisture_sensors=plot.device_and_sensor_ids_moisture,
-        temperature_sensors=plot.device_and_sensor_ids_temp,
-        threshold_mode=getattr(plot, "threshold_mode", "static"),
-    )
+        _launch_training(plot, "button")
     return 200, _json_bytes({"status": "started",
                              "plot_id": getattr(plot, "stable_id", requested_id)}), []
 
@@ -3956,12 +4076,14 @@ if __name__ == "__main__":
     # training_thread.start(plot_manager.getCurrentPlot())
 
     # Start training for all untrained plots that have a config, heavy, only PRODUCTION, DEBUG
+    # A plot whose fitted model was not restored has no live predictions, even
+    # when an old forecast was restored for display: train it again.
     if Auto_start_training:
         for p in plot_manager.getPlots().values():
-            missing = _training_prerequisites(p)
-            if p not in recovered_models and p.configPath and not p.training_finished and not missing:
-                training_thread.start(p)
-            elif missing:
+            if p in recovered_models:
+                continue
+            started, missing = _start_training_in_background(p, "startup")
+            if started == "missing":
                 logging.getLogger(__name__).warning(
                     "Auto-training skipped for plot %s; prerequisites missing: %s",
                     getattr(p, "stable_id", getattr(p, "id", "?")), missing)

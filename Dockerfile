@@ -16,6 +16,13 @@ ENV DEBIAN_FRONTEND=noninteractive
 # Cap glibc malloc arenas
 ENV MALLOC_ARENA_MAX=2
 
+#============================================================================#
+# FROZEN LAYERS: system packages and Python dependencies.
+# Docker reuses these from cache until one of the lines below changes; edits
+# to the application source never rebuild them. Keep them above any COPY of
+# app files.
+#============================================================================#
+
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
     gcc \
@@ -28,6 +35,7 @@ RUN apt-get update \
     libexpat1 \
     && rm -rf /var/lib/apt/lists/*
 
+# Heavy ML stack: the largest and slowest layer. Change it only on purpose.
 RUN \
     pip install --upgrade pip setuptools wheel && \
     \
@@ -41,9 +49,11 @@ RUN \
         catboost \
         scikeras \
         matplotlib \
-        keras-tuner && \
-    \
-    pip install --retries 10 --timeout 120 \
+        keras-tuner
+
+# Light dependencies: add new small packages here, so the ML layer above
+# stays cached.
+RUN pip install --retries 10 --timeout 120 \
         requests==2.28.2 \
         "urllib3<2.0" \
         requests-unixsocket==0.2.0 \
@@ -58,19 +68,24 @@ RUN \
         gevent \
         shapely==2.0.7 \
         geographiclib==2.1
-        
+
 # keras tuner check usage, also xmlrunner for unittests, does not need to be included in the image
 
-COPY . /root/src/
+# Fixed directories and the WaziApp package (index.zip). These files change
+# rarely; when they do, only the layers from here on are rebuilt.
+RUN mkdir -p /root/src/data /var/lib/waziapp
+WORKDIR /root/src/
+COPY docker-compose.yml package.json ./
+RUN zip /index.zip docker-compose.yml package.json
+
+#============================================================================#
+# APP LAYERS: rebuilt on every source change. Small and fast.
+# The built UI comes first, so a backend-only change reuses it.
+#============================================================================#
+
 COPY --from=frontend-build /build/frontend/dist/ /root/src/frontend/dist/
+COPY . /root/src/
 
-RUN mkdir -p /root/src/data
-
-RUN rm -rf /var/lib/apt/lists/* \
-    && cd /root/src/ \
-    && mkdir -p /var/lib/waziapp \
-    && zip /index.zip docker-compose.yml package.json
-     
 #----------------------------#
 
 # Uncomment For development
@@ -78,7 +93,6 @@ RUN rm -rf /var/lib/apt/lists/* \
 
 
 # Uncomment For production
-WORKDIR /root/src/
 ENTRYPOINT ["sh", "-c", "unbuffer python main.py 2>&1 | tee -a python_logs.log"]
 
 

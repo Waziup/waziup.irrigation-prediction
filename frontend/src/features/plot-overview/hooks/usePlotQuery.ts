@@ -1,3 +1,4 @@
+import { DATA_REFRESH_MS } from '../../../shared/refresh';
 import { useQuery } from '@tanstack/react-query';
 import { ApiError } from '../../../api/errors';
 import { useFarmContext } from '../../farm-context/FarmContext';
@@ -5,7 +6,7 @@ import { useFarmContext } from '../../farm-context/FarmContext';
 export function usePlotQuery<T>(
   resource: string,
   load: (signal: AbortSignal, plotId: string) => Promise<T>,
-  interval: number | false = 60_000,
+  interval: number | false = DATA_REFRESH_MS,
   staleTime = 0,
 ) {
   const context = useFarmContext();

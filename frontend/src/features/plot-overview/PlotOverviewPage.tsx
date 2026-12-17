@@ -15,6 +15,15 @@ import { urgencyPresentation } from '../../shared/presentation';
 
 export function PlotOverviewPage() {
   const context = useFarmContext();
+  // Keep the page during the background context refresh (every 10 min) instead
+  // of swapping it for the empty placeholder and mounting everything again.
+  const displayed =
+    context.snapshot ??
+    (context.status === 'refreshing' ? context.lastConfirmedSnapshot : null);
+  const plot =
+    context.currentPlot ??
+    displayed?.plots.find((p) => p.id === displayed.currentPlotId);
+  const farm = context.farm ?? displayed?.farm;
   const metrics = usePlotMetrics();
   const recommendation = usePlotRecommendation();
   const phenology = usePlotQuery('phenology', (signal, plotId) =>
@@ -34,7 +43,11 @@ export function PlotOverviewPage() {
     (signal) => alertApi.getCurrentAlertStatus({ signal }),
     30_000,
   );
-  if (context.status !== 'ready' || !context.currentPlot || !context.farm)
+  if (
+    (context.status !== 'ready' && context.status !== 'refreshing') ||
+    !plot ||
+    !farm
+  )
     return <EmptyPlotOverview />;
   const recommendationState = resourceState(recommendation);
   const metricsState = resourceState(metrics);
@@ -77,9 +90,9 @@ export function PlotOverviewPage() {
         </div>
       )}
       <RecommendationCard
-        plotId={context.currentPlot.id}
+        plotId={plot.id}
         state={recommendationState}
-        timezone={context.farm.timezone}
+        timezone={farm.timezone}
         onRetry={() => void recommendation.refetch()}
       />
       <CurrentReadings
@@ -89,11 +102,11 @@ export function PlotOverviewPage() {
         onRetry={retryAll}
       />
       <ForecastChart
-        key={context.currentPlot.id}
+        key={plot.id}
         threshold={resourceState(threshold)}
         history={historyState}
         prediction={predictionState}
-        timezone={context.farm.timezone}
+        timezone={farm.timezone}
         onRetry={retryAll}
       />
     </div>

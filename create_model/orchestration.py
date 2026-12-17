@@ -22,7 +22,7 @@ from .features import prepare_data, split_by_ratio
 from .nn_architectures import adapt_X_for_model
 from .nn_ensemble import EnsemblePredictor, compare_nn_ensembles
 from .nn_training import init_nn_subprocess_tuning_and_ensemble, prepare_data_for_cnn2, prepare_future_values, save_models_nn, train_nn_models, tune_model_nn
-from .prediction import align_with_latest_sensor_values, calc_threshold, compare_train_predictions_cols, create_future_values, generate_predictions, generate_predictions_nn
+from .prediction import align_with_latest_sensor_values, calc_threshold, compare_train_predictions_cols, create_future_values, cut_past_predictions, generate_predictions, generate_predictions_nn
 from .pycaret_models import create_and_compare_ensemble, create_and_compare_model_reg, init_pycaret_subprocess_tuning_and_ensemble, save_models, train_best, tune_models
 from .runtime import free_memory
 from .soil import add_volumetric_col_to_df
@@ -133,10 +133,10 @@ def _predict_with_updated_data_unlocked(plot):
         plot.predictions = generate_predictions(
             plot.best_model, plot.best_exp, future_features)
 
-    # Cut passed time from predictions
+    # Cut passed time from predictions (kept whole if the sensor data is not from today)
     if not plot.load_data_from_csv:
-        plot.predictions = plot.predictions.loc[pd.Timestamp((datetime.now()).replace(
-            microsecond=0, second=0, minute=0)).tz_localize(timezone_name):]
+        plot.predictions = cut_past_predictions(
+            plot.predictions, plot.data.index[-1], timezone_name)
 
     # Align predictions with historical data
     align_with_latest_sensor_values(plot)
@@ -497,13 +497,10 @@ def _train_model_cycle_unlocked(plot) -> int:
         plot.predictions.index = plot.predictions.index.tz_convert(
             timezone_name)
 
-    # Create a Timestamp from the current date and time (without microseconds, seconds, and minutes)
-    current_time = pd.Timestamp.now(tz=timezone_name).floor('H')
-
-    # Now, slice the predictions DataFrame based on the timestamp
-    # Cut passed time from predictions
+    # Cut passed time from predictions (kept whole if the sensor data is not from today)
     if not plot.load_data_from_csv:
-        plot.predictions = plot.predictions.loc[current_time:]
+        plot.predictions = cut_past_predictions(
+            plot.predictions, plot.data.index[-1], timezone_name)
 
     # Align predictions with historical data -> TODO: dodgy fix, only trigger in case of bad performance? DEBUG
     align_with_latest_sensor_values(plot)

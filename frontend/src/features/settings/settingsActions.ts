@@ -1,5 +1,4 @@
 import { ApiError } from '../../api/errors';
-import { trainingApi } from '../../api/trainingApi';
 import { settingsApi } from '../../api/settingsApi';
 import type { PlotSettingsInput } from '../../domain/settings';
 import { type SettingsSnapshot } from './types';
@@ -33,9 +32,7 @@ export async function saveSettings(
     throw new ApiError('Reload settings for the intended plot before saving.', {
       kind: 'context',
     });
-  const training = await trainingApi.getTrainingStatus(plotId);
-  if (training.currentlyTraining || training.status === 'running')
-    throw new Error('Wait for training to finish before saving settings.');
+  // One request: setConfig itself refuses (409) while the plot is training.
   let writeAcknowledged = false;
   try {
     const result = await settingsApi.savePlotSettings(
@@ -44,7 +41,9 @@ export async function saveSettings(
       baseline.configVersion,
     );
     writeAcknowledged = true;
-    const saved = await loadSettings(plotId);
+    // Current backends return the stored settings with the save; older ones
+    // need a second request to read them back.
+    const saved = result.saved ?? (await loadSettings(plotId));
     if (!saved.configured)
       throw new Error('The saved configuration could not be verified.');
     if (result.configVersion !== saved.configVersion)

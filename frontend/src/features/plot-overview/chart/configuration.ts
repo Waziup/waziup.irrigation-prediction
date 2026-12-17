@@ -84,9 +84,17 @@ export function buildForecastConfiguration(
     datasets.push(
       line('Forecast', joined(observed, forecast), '#3b82b6', true),
     );
-  const oldVwc = history?.vwcSeries ?? Array<null>(historicalCount).fill(null);
-  const futureVwc =
-    prediction?.vwcSeries ?? Array<null>(predictedCount).fill(null);
+  // The API sends VWC as a fraction; show it in % like the current reading.
+  const percent = (values: (number | null)[]) =>
+    values.map((value) =>
+      value === null ? null : Math.round(value * 10000) / 100,
+    );
+  const oldVwc = percent(
+    history?.vwcSeries ?? Array<null>(historicalCount).fill(null),
+  );
+  const futureVwc = percent(
+    prediction?.vwcSeries ?? Array<null>(predictedCount).fill(null),
+  );
   const hasVwc =
     display.showVwc !== false &&
     oldVwc.concat(futureVwc).some((value) => value !== null);
@@ -188,7 +196,7 @@ export function buildForecastConfiguration(
           position: 'right',
           beginAtZero: true,
           grid: { drawOnChartArea: false },
-          title: { display: hasVwc, text: 'Volumetric water content' },
+          title: { display: hasVwc, text: 'Volumetric water content (%)' },
         },
       },
     },

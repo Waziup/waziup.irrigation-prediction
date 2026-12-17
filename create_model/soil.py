@@ -55,26 +55,30 @@ from .constants import *
 # VWC with splines scale
 def soil_tension_to_volumetric_water_content_spline(soil_tension, soil_water_retention_curve):
     """
-    Convert soil tension (kPa) to VWC using monotonic log-tension interpolation.
-    
+    Convert soil tension (kPa) to volumetric water content (fraction) using cubic spline interpolation.
+
+    The natural cubic spline also extends past the first and last curve point,
+    so every tension gets a value; the result is clipped to [0, 1].
+
     Parameters:
-        soil_tension (float): Soil tension value in kPa.
+        soil_tension (float or array): Soil tension value(s) in kPa. NaN stays NaN.
         soil_water_retention_curve (list of tuples): A list of tuples containing points on the soil-water retention curve.
             Each tuple contains two elements: (soil_tension_value, volumetric_water_content_value).
-    
+
     Returns:
-        float: Volumetric water content as a fraction (between 0 and 1).
+        float (or array for array input): Volumetric water content as a fraction (between 0 and 1).
     """
-    # Keep the public name for callers, but use the same monotonic log-tension
-    # interpolation as crop_model. Outside the measured range, report unknown
-    # rather than extrapolating an unsupported water content.
-    from crop_model import _retention_curve_points
-    tensions, water_contents = _retention_curve_points(soil_water_retention_curve)
-    values = np.asarray(soil_tension, dtype=float)
-    valid = np.isfinite(values) & (values >= tensions[0]) & (values <= tensions[-1])
-    result = np.interp(np.log1p(np.maximum(values, 0)),
-                       np.log1p(tensions), water_contents)
-    result = np.where(valid, result, np.nan)
+    # Extract tension and water content values from the curve, sorted by tension
+    tensions, water_contents = zip(*sorted(soil_water_retention_curve))
+
+    # Create a cubic spline interpolator
+    spline = CubicSpline(tensions, water_contents, bc_type='natural')
+
+    # Evaluate the spline at the given soil tension
+    interpolated_water_content = spline(np.asarray(soil_tension, dtype=float))
+
+    # Clip the result to ensure it remains within the valid range [0, 1]
+    result = np.clip(interpolated_water_content, 0, 1)
     return float(result) if result.ndim == 0 else result
 
 

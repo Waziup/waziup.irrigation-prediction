@@ -219,3 +219,6 @@ tmp/*
 /frontend/.next/
 /frontend/.vite/
 /frontend/coverage/
+
+# Local helper: push changed files into the gateway container
+/scripts/push-to-gateway.sh

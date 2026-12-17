@@ -70,6 +70,8 @@ export type PlotSettingsSnapshot = {
 export interface PlotSettingsSaveResult extends SaveSettingsResult {
   plotId: string;
   configVersion: string;
+  /** The stored settings, read in the save's own transaction. */
+  saved?: PlotSettingsSnapshot & { configured: true };
 }
 export function validatePlotSettings(input: PlotSettingsInput): FieldErrors {
   const errors: FieldErrors = {};

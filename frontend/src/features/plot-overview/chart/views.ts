@@ -74,3 +74,43 @@ export function chartWindow(
       : null;
   return { history: old, prediction: future, validPlanting };
 }
+
+// The default chart view: the last 7 days and the forecast after now. With old
+// data (readings that stopped more than 7 days ago, or a forecast entirely in
+// the past, which the backend keeps when the sensor data is not from today) it
+// shows the 7 days up to the latest reading and the whole old forecast made
+// from them; staleSince is then the forecast's first timestamp.
+export function recentWindow(
+  history: AvailableChart | null,
+  prediction: AvailableChart | null,
+  now: number,
+  timezone: string,
+) {
+  const current = chartWindow(
+    history,
+    prediction,
+    'recent',
+    now,
+    null,
+    timezone,
+  );
+  if (current.prediction || (!prediction && (current.history || !history)))
+    return { ...current, staleSince: null };
+  const observed = history
+    ? history.timestamps.map(Date.parse).filter((time) => time <= now)
+    : [];
+  const latest = observed.length ? Math.max(...observed) : null;
+  const old = selectChartRows(prediction, () => true);
+  return {
+    ...current,
+    history:
+      latest === null
+        ? current.history
+        : selectChartRows(
+            history,
+            (time) => time <= latest && time >= latest - 7 * 86400000,
+          ),
+    prediction: old,
+    staleSince: old ? old.timestamps[0]! : null,
+  };
+}

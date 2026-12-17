@@ -43,3 +43,5 @@ frontend/.env*
 docker-compose.local.yml
 
 
+# Local helper: push changed files into the gateway container
+/scripts/push-to-gateway.sh

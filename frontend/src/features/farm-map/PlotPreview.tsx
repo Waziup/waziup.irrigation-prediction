@@ -1,3 +1,4 @@
+import { DATA_REFRESH_MS } from '../../shared/refresh';
 import { useQuery } from '@tanstack/react-query';
 import { sensorApi } from '../../api/sensorApi';
 import { phenologyApi } from '../../api/phenologyApi';
@@ -21,7 +22,7 @@ export function PlotPreview({
       sensorApi.getCurrentReadings({ signal }, plot.plotId),
     enabled: active,
     staleTime: 60_000,
-    refetchInterval: active ? 60_000 : false,
+    refetchInterval: active ? DATA_REFRESH_MS : false,
     retry: false,
   });
   const growth = useQuery({

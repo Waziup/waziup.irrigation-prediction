@@ -230,7 +230,18 @@ export const settingsApi = {
       method: 'POST',
       form,
     });
-    const metadata = resourceMetadata(parseJson(text, 'setConfig'), expectedId);
-    return { ...parseSaveSettings(text), ...metadata };
+    const payload = parseJson(text, 'setConfig');
+    const metadata = resourceMetadata(payload, expectedId);
+    const envelope = object(payload).saved_settings;
+    if (envelope === undefined)
+      return { ...parseSaveSettings(text), ...metadata };
+    const settings = parsePlotSettings(envelope);
+    if (settings.plotId !== expectedId)
+      invalid('Plot_id', 'the requested settings plot');
+    return {
+      ...parseSaveSettings(text),
+      ...metadata,
+      saved: { ...metadata, configured: true as const, settings },
+    };
   },
 };
