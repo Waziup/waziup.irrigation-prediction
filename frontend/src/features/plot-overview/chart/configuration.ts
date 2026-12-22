@@ -7,7 +7,10 @@ export function buildForecastConfiguration(
   history: AvailableChart | null,
   prediction: AvailableChart | null,
   timezone: string,
-  display: { showVwc?: boolean; now?: number | undefined } = {},
+  display: {
+    hiddenLabels?: ReadonlySet<string>;
+    now?: number | undefined;
+  } = {},
 ): ForecastConfiguration {
   const historicalCount = history?.timestamps.length ?? 0;
   const predictedCount = prediction?.timestamps.length ?? 0;
@@ -95,9 +98,7 @@ export function buildForecastConfiguration(
   const futureVwc = percent(
     prediction?.vwcSeries ?? Array<null>(predictedCount).fill(null),
   );
-  const hasVwc =
-    display.showVwc !== false &&
-    oldVwc.concat(futureVwc).some((value) => value !== null);
+  const hasVwc = oldVwc.concat(futureVwc).some((value) => value !== null);
   if (hasVwc) {
     if (history)
       datasets.push(
@@ -114,6 +115,9 @@ export function buildForecastConfiguration(
         line('Forecast VWC', joined(oldVwc, futureVwc), '#2dd4bf', true, 'vwc'),
       );
   }
+  // Hidden datasets stay in the legend (crossed out) and can be switched on.
+  for (const dataset of datasets)
+    if (display.hiddenLabels?.has(dataset.label)) dataset.hidden = true;
   return {
     type: 'line',
     data: {
@@ -192,7 +196,7 @@ export function buildForecastConfiguration(
           },
         },
         vwc: {
-          display: hasVwc,
+          display: hasVwc ? 'auto' : false,
           position: 'right',
           beginAtZero: true,
           grid: { drawOnChartArea: false },

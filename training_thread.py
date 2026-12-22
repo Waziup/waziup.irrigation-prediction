@@ -174,7 +174,12 @@ class TrainingThread(threading.Thread):
                         self.currentPlot).error_retry_seconds):
                     break
 
-        self.currentPlot.currently_training = False
+        # A stopped thread is being replaced (start) or the farm is being
+        # cleared (only allowed while idle). The caller of start() has already
+        # claimed currently_training for the new run; clearing it here would
+        # let a second trigger start a duplicate run in that gap.
+        if not self.stop_event.is_set():
+            self.currentPlot.currently_training = False
 
     def stop(self):
         self.stop_event.set()  # Signal the process to stop

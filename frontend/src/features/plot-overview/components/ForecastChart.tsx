@@ -9,6 +9,7 @@ import type { ResourceState } from '../types';
 import type { ChartInstance, ForecastConfiguration } from '../chart/chartTypes';
 import { buildForecastConfiguration, chartUnit } from '../chart/configuration';
 import { loadChart } from '../chart/loadChart';
+const DEFAULT_HIDDEN_LABELS = ['Historical VWC', 'Forecast VWC'];
 function CanvasChart({
   configuration,
   onPan,
@@ -150,6 +151,12 @@ export function ForecastChart({
   onRetry: () => void;
 }) {
   const [customRange, setCustomRange] = useState<TimeRange | null>(null);
+  // Lines switched off in the legend. The chart is rebuilt on every pan and
+  // refresh, so the choice lives here. VWC starts off: listed in the legend
+  // (crossed out) and plotted once clicked.
+  const [hiddenLabels, setHiddenLabels] = useState<ReadonlySet<string>>(
+    () => new Set(DEFAULT_HIDDEN_LABELS),
+  );
   const old =
     history.status === 'ready' && history.data.available ? history.data : null;
   const future =
@@ -219,9 +226,16 @@ export function ForecastChart({
           selectedWindow.history,
           selectedWindow.prediction,
           timezone,
-          { now },
+          { now, hiddenLabels },
         )
       : null;
+  if (configuration)
+    configuration.options.plugins.legend.onClick = (_event, item) =>
+      setHiddenLabels((labels) => {
+        const next = new Set(labels);
+        if (!next.delete(item.text)) next.add(item.text);
+        return next;
+      });
   if (configuration && range) {
     configuration.options.scales.x!.min = range.start;
     configuration.options.scales.x!.max = range.end;

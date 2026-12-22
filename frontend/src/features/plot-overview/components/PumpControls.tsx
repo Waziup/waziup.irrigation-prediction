@@ -120,19 +120,27 @@ export function PumpControls({
       <div
         className={
           embedded
-            ? 'flex min-w-0 flex-col items-start gap-3'
+            ? 'flex w-full min-w-0 flex-col items-stretch gap-3'
             : 'flex flex-wrap items-center justify-between gap-4'
         }
       >
         <h2 className="text-base font-semibold text-[#253247]">Water pump</h2>
-        <div className="flex flex-wrap items-center gap-3">
+        <div
+          className={
+            embedded
+              ? 'flex w-full min-w-0 flex-col gap-2'
+              : 'flex flex-wrap items-center gap-3'
+          }
+        >
           <label
             htmlFor={`pump-amount-${plotId}`}
             className="text-sm text-[#66776d]"
           >
             Irrigation amount
           </label>
-          <div className="flex items-center gap-1 rounded-lg border border-slate-200 bg-[#f7f9fb] p-1">
+          <div
+            className={`flex min-w-0 items-center gap-1 rounded-lg border border-slate-200 bg-[#f7f9fb] p-1 ${embedded ? 'w-full' : ''}`}
+          >
             <button
               type="button"
               aria-label="Decrease irrigation amount"
@@ -145,7 +153,7 @@ export function PumpControls({
                   ).toString(),
                 )
               }
-              className="size-10 rounded-md border border-slate-200 bg-white text-lg disabled:opacity-40"
+              className="size-10 shrink-0 rounded-md border border-slate-200 bg-white text-lg disabled:opacity-40"
             >
               −
             </button>
@@ -159,7 +167,7 @@ export function PumpControls({
               value={amount}
               disabled={fieldDisabled}
               onChange={(event) => change(event.target.value)}
-              className="min-h-10 w-16 bg-transparent text-center text-sm font-semibold disabled:text-slate-400"
+              className={`min-h-10 min-w-0 bg-transparent text-center text-sm font-semibold disabled:text-slate-400 ${embedded ? 'flex-1' : 'w-16'}`}
             />
             <button
               type="button"
@@ -173,19 +181,25 @@ export function PumpControls({
                   ).toString(),
                 )
               }
-              className="size-10 rounded-md border border-slate-200 bg-white text-lg disabled:opacity-40"
+              className="size-10 shrink-0 rounded-md border border-slate-200 bg-white text-lg disabled:opacity-40"
             >
               +
             </button>
-            <span className="px-2 text-xs text-slate-500">m³</span>
+            <span className="shrink-0 px-2 text-xs text-slate-500">m³</span>
           </div>
         </div>
-        <div className="flex items-center gap-5">
+        <div
+          className={
+            embedded
+              ? 'grid w-full min-w-0 grid-cols-2 gap-3'
+              : 'flex items-center gap-5'
+          }
+        >
           <button
             type="button"
             disabled={disabled || !canStart || !validAmount}
             onClick={() => void command('on')}
-            className="min-h-12 min-w-24 rounded-lg bg-[#287b53] px-4 py-2 text-sm font-bold text-white disabled:opacity-40"
+            className={`min-h-12 rounded-lg bg-[#287b53] ${embedded ? 'min-w-0' : 'min-w-24'} px-4 py-2 text-sm font-bold text-white disabled:opacity-40`}
           >
             ON
           </button>
@@ -193,7 +207,7 @@ export function PumpControls({
             type="button"
             disabled={disabled || !configured}
             onClick={() => void command('off')}
-            className="min-h-12 min-w-24 rounded-lg bg-[#cf3636] px-4 py-2 text-sm font-bold text-white disabled:opacity-40"
+            className={`min-h-12 rounded-lg bg-[#cf3636] ${embedded ? 'min-w-0' : 'min-w-24'} px-4 py-2 text-sm font-bold text-white disabled:opacity-40`}
           >
             OFF
           </button>

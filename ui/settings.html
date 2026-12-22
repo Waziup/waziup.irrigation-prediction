@@ -80,6 +80,10 @@
 
       var waitForTraining = false;
       var TrainingReadyCheck = 10000;
+      // Each status poll owns a token; switching plots or starting a new poll
+      // ends the previous loop, so two loops never write to the same button.
+      var trainingPollToken = 0;
+      var trainingFinishedForPlot = false;
       var settingsHydrating = false;
       var settingsResource = null;
       var settingsSavePending = false;
@@ -104,6 +108,7 @@
         const trainingStatus = document.getElementById("training-status");
         const trainingPlotName = document.getElementById("training-plot-name");
         if (trainingPlotName) trainingPlotName.textContent = selectedPlotName();
+        if (!waitForTraining) trainingFinishedForPlot = false;
         if (trainButton && !waitForTraining) {
           trainButton.disabled = !saved;
           trainButton.dataset.configSaved = saved ? "true" : "false";
@@ -318,10 +323,62 @@
         return new Promise(resolve => setTimeout(resolve, ms));
       }
 
+      function stopTrainingPoll() {
+        trainingPollToken += 1;
+        waitForTraining = false;
+      }
+
+      function showTrainingRunning() {
+        const trainButton = document.getElementById("train_btn");
+        const trainingStatus = document.getElementById("training-status");
+        if (trainButton) {
+          trainButton.disabled = true;
+          trainButton.textContent = "Training...";
+        }
+        if (trainingStatus) trainingStatus.textContent = `Training ${selectedPlotName()} in the background. This may take some time; you can leave this page.`;
+      }
+
+      function showTrainedState(message) {
+        const trainButton = document.getElementById("train_btn");
+        const trainingStatus = document.getElementById("training-status");
+        trainingFinishedForPlot = true;
+        if (trainButton && trainButton.dataset.configSaved === "true") {
+          trainButton.disabled = false;
+          trainButton.textContent = `Retrain ${selectedPlotName()}`;
+        }
+        if (trainingStatus) {
+          trainingStatus.textContent = `${message || `${selectedPlotName()} is trained.`} Retraining is not needed: the model is retrained automatically on schedule and after saved settings changes.`;
+        }
+      }
+
+      // Show the backend's training state for the loaded plot: running training
+      // is followed, a trained plot offers an optional retrain.
+      async function refreshTrainingState(plotId = currentPlotId) {
+        if (!plotId || waitForTraining) return;
+        try {
+          const response = await fetch(`../api/isTrainingReady?plot_id=${encodeURIComponent(plotId)}`);
+          const data = await response.json();
+          if (!response.ok || plotId !== currentPlotId || waitForTraining) return;
+          if (data.status === "running") {
+            showTrainingRunning();
+            isTrainingReady(plotId);
+          } else if (data.status === "finished" || data.isTrainingFinished === true) {
+            showTrainedState();
+          }
+        } catch (error) {
+          console.error("Error loading training status:", error);
+        }
+      }
+
       function startTraining() {
         const trainButton = document.getElementById("train_btn");
         const trainingStatus = document.getElementById("training-status");
         if (!trainButton || trainButton.dataset.configSaved !== "true") return;
+        if (trainingFinishedForPlot && !confirm(
+            `${selectedPlotName()} is already trained and is retrained automatically, so this is not needed.\n\n` +
+            "Retrain now anyway? Predictions are unavailable until the new model is ready.")) {
+          return;
+        }
 
         trainButton.disabled = true;
         trainButton.textContent = "Training...";
@@ -340,7 +397,7 @@
               throw new Error(details || "Training request failed");
             }
             if (data?.status === "started" || text === "") {
-              waitForTraining = true;
+              trainingFinishedForPlot = false;
               isTrainingReady(trainingPlotId);
               return;
             }
@@ -356,25 +413,33 @@
 
       async function isTrainingReady(trainingPlotId = currentPlotId) {
         const trainButton = document.getElementById("train_btn");
+        const token = ++trainingPollToken;
+        waitForTraining = true;
 
-        while (waitForTraining) {
+        while (waitForTraining && token === trainingPollToken) {
           try {
             const plotQuery = trainingPlotId
               ? `?plot_id=${encodeURIComponent(trainingPlotId)}` : '';
             const response = await fetch(`../api/isTrainingReady${plotQuery}`);
             const responseData = await response.json();
+            if (token !== trainingPollToken || trainingPlotId !== currentPlotId) break;
             if (!response.ok) {
               throw new Error(responseData?.error || "Training status request failed");
             }
 
             const trainingStatus = document.getElementById("training-status");
-            if (responseData.isTrainingFinished === true || responseData.status === "finished") {
+            if (responseData.status === "running") {
+              if (trainingStatus) trainingStatus.textContent = `Training ${selectedPlotName()} in the background. This may take some time; you can leave this page.`;
+            } else if (responseData.isTrainingFinished === true || responseData.status === "finished") {
+              waitForTraining = false;
+              showTrainedState(`${selectedPlotName()} finished training successfully.`);
+            } else if (responseData.status === "waiting_for_data") {
               waitForTraining = false;
               if (trainButton) {
                 trainButton.disabled = false;
-                trainButton.textContent = `Train ${selectedPlotName()} again`;
+                trainButton.textContent = `Retry training ${selectedPlotName()}`;
               }
-              if (trainingStatus) trainingStatus.textContent = `${selectedPlotName()} finished training successfully.`;
+              if (trainingStatus) trainingStatus.textContent = `Waiting for enough sensor data: ${responseData.error || "not enough usable history yet."}`;
             } else if (responseData.status === "error") {
               waitForTraining = false;
               if (trainButton) {
@@ -383,8 +448,14 @@
               }
               const reason = responseData.error || "The training process failed.";
               if (trainingStatus) trainingStatus.textContent = `Training failed: ${reason}`;
-            } else if (trainingStatus && responseData.status === "running") {
-              trainingStatus.textContent = `Training ${selectedPlotName()}. This may take some time.`;
+            } else {
+              // Idle: the run ended without a model (e.g. no usable cached result).
+              waitForTraining = false;
+              if (trainButton) {
+                trainButton.disabled = false;
+                trainButton.textContent = `Train ${selectedPlotName()}`;
+              }
+              if (trainingStatus) trainingStatus.textContent = "Training ended without a model. See the application logs.";
             }
           } catch (error) {
             console.error("Error checking training status:", error);
@@ -563,6 +634,7 @@
         const workspace = document.querySelector(".plot-settings-workspace");
         workspace?.classList.add("is-loading");
         workspace?.setAttribute("aria-busy", "true");
+        stopTrainingPoll();
         setTrainingAvailability(false, "Loading this plot's saved settings...");
         try {
           const response = await fetch("../api/setPlot", {
@@ -887,6 +959,7 @@
                   ? "Saved settings loaded. You can train this plot or edit and save it again."
                   : `Saved setup is incomplete${missingSettings ? `: ${missingSettings}` : "."}`
               );
+              if (trainingReady) refreshTrainingState(currentPlotId);
               return true;
             } else {
               console.log(
@@ -1317,6 +1390,7 @@
 
             if (payload && payload.message) {
               setTrainingAvailability(true, "Settings saved. This plot is ready to start training.");
+              refreshTrainingState(resource.plotId);
               alert(payload.message);
               return;
             }
@@ -1327,6 +1401,7 @@
               alert("Configuration saved successfully.");
             }
             setTrainingAvailability(true, "Settings saved. This plot is ready to start training.");
+            refreshTrainingState(resource.plotId);
           })
           .catch((error) => {
             if (settingsResource === resource) {

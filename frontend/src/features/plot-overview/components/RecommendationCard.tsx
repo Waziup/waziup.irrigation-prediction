@@ -135,7 +135,7 @@ export function RecommendationCard({
                 {recommendation.reason ?? recommendation.condition.message}
               </p>
             )}
-            <dl className="my-4 grid grid-cols-1 sm:grid-cols-3 gap-5 [&_dt]:text-xs [&_dt]:text-gray-600 [&_dd]:mt-2 [&_dd]:font-semibold [&_dd]:wrap-anywhere">
+            <dl className="my-4 grid grid-cols-1 sm:grid-cols-3 gap-5 [&>div]:min-w-0 [&_dt]:text-xs [&_dt]:text-gray-600 [&_dd]:mt-2 [&_dd]:font-semibold [&_dd]:wrap-anywhere">
               <div>
                 <dt>
                   <span className="inline-flex items-center gap-2">

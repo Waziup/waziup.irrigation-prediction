@@ -8,7 +8,7 @@
     <link rel="icon" href="wazifarm-logo.svg" type="image/svg+xml" />
 
     <link rel="stylesheet" href="styles.css?v=20260825-3" type="text/css" />
-    <link rel="stylesheet" href="responsive.css?v=20260825-6" type="text/css" />
+    <link rel="stylesheet" href="responsive.css?v=20261222-1" type="text/css" />
     <link rel="stylesheet" href="eo-panel.css?v=20260928-2" type="text/css" />
     <script src="libs/chart.umd.min.js"></script>
     <script src="ui-icons.js"></script>
@@ -19,6 +19,8 @@
       // It intentionally avoids hardcoded farm data and uses API calls.
 
       let forecastChart;
+      // VWC lines are off by default; the user turns them on with the chart's toggle.
+      let showVwcInChart = false;
       let chartRefreshGeneration = 0;
       let metricsRefreshGeneration = 0;
       let thresholdRefreshGeneration = 0;
@@ -215,6 +217,7 @@
         } else {
           if (forecastChart) forecastChart.destroy();
           forecastChart = null;
+          updateVwcToggle(false);
         }
         } catch (error) {
           chartError = error;
@@ -673,6 +676,25 @@
         },
       };
 
+      function updateVwcToggle(hasVwc) {
+        const toggle = document.getElementById('chart-vwc-toggle');
+        if (!toggle) return;
+        toggle.hidden = !hasVwc;
+        toggle.setAttribute('aria-pressed', String(showVwcInChart));
+        toggle.textContent = showVwcInChart ? 'Hide VWC' : 'Show VWC';
+      }
+
+      function toggleChartVwc() {
+        showVwcInChart = !showVwcInChart;
+        if (forecastChart) {
+          forecastChart.data.datasets.forEach(dataset => {
+            if (dataset.yAxisID === 'vwc') dataset.hidden = !showVwcInChart;
+          });
+          forecastChart.update();
+        }
+        updateVwcToggle(true);
+      }
+
       // Chart initializer styled after the original clear dual-axis forecast.
       function initForecastChart(histLabels, histSeries, predLabels, predSeries, histMeta, predMeta) {
         // Preserve the former five-argument entry point for embedded consumers.
@@ -695,6 +717,7 @@
         const histVwc = cleanVwc(histMeta?.moistureSeriesVol, histLabels.length);
         const predVwc = cleanVwc(predMeta?.moistureSeriesVol, predLabels.length);
         const hasVwc = histVwc.concat(predVwc).some(value => Number.isFinite(value));
+        updateVwcToggle(hasVwc);
 
         if (predMeta && predMeta.kind === 'tension') {
           const saturation = Number(predMeta.saturation);
@@ -763,11 +786,12 @@
         if (hasVwc) {
           datasets.push(
             { label:'Historical VWC', data: histVwc.concat(predLabels.map(() => null)), borderColor:'#34d399',
-              borderWidth:3, pointRadius:0, pointHoverRadius:4, tension:0.25, yAxisID:'vwc' },
+              borderWidth:3, pointRadius:0, pointHoverRadius:4, tension:0.25, yAxisID:'vwc',
+              hidden:!showVwcInChart },
             { label:'Forecast VWC', data: histLabels.map((value, index) => index === histLabels.length - 1
                 ? histVwc[histVwc.length - 1] : null).concat(predVwc), borderColor:'#2dd4bf',
               borderDash:[7,5], borderWidth:3, pointRadius:0, pointHoverRadius:4,
-              tension:0.25, yAxisID:'vwc' }
+              tension:0.25, yAxisID:'vwc', hidden:!showVwcInChart }
           );
         }
 
@@ -823,7 +847,8 @@
                   color:'#334155', font:{weight:'600'}},
               },
               vwc: {
-                display:hasVwc,
+                // 'auto' shows the axis only while a VWC line is visible.
+                display:hasVwc ? 'auto' : false,
                 position:'right',
                 beginAtZero:true,
                 grid:{drawOnChartArea:false},
@@ -1642,6 +1667,7 @@
           <section class="plot-trend-card" aria-labelledby="plot-trend-title">
             <div class="plot-content-heading trend-heading">
               <div><h2 id="plot-trend-title">Predicted sensor values <span class="chart-info" aria-hidden="true">ⓘ</span></h2><p id="timestamp_txt" role="status"></p></div>
+              <button type="button" id="chart-vwc-toggle" class="chart-vwc-toggle" aria-pressed="false" onclick="toggleChartVwc()" hidden>Show VWC</button>
             </div>
             <div class="forecast-chart-frame"><canvas id="chart_forecast" class="chart-area"></canvas></div>
             <p id="chart-data-status" role="status"></p>

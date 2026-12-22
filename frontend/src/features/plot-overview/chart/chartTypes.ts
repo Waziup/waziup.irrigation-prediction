@@ -11,6 +11,8 @@ export interface LineDataset {
   yAxisID: string;
   fill?: boolean;
   spanGaps?: boolean;
+  // Drawn crossed out in the legend and not plotted until switched on.
+  hidden?: boolean;
 }
 export interface ChartDrawing {
   ctx: CanvasRenderingContext2D;
@@ -65,7 +67,10 @@ export interface ForecastConfiguration {
     layout: { padding: { bottom: number } };
     plugins: {
       soilChartDecorations: SoilOptions;
-      legend: { position: 'top' };
+      legend: {
+        position: 'top';
+        onClick?: (event: unknown, item: { text: string }) => void;
+      };
       tooltip?: {
         callbacks: { title: (items: { parsed: { x: number } }[]) => string };
       };
@@ -76,7 +81,8 @@ export interface ForecastConfiguration {
         type?: string;
         min?: number;
         max?: number;
-        display?: boolean;
+        // 'auto': shown only while a visible dataset uses the axis.
+        display?: boolean | 'auto';
         position?: string;
         beginAtZero?: boolean;
         title?: { display: boolean; text: string };

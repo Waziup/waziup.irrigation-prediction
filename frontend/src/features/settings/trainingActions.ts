@@ -17,9 +17,5 @@ export async function startPlotTraining(
   const current = await trainingApi.getTrainingStatus(plotId);
   if (current.currentlyTraining || current.status === 'running')
     throw new Error('Training is already running.');
-  if (current.status === 'finished' || current.isTrainingFinished)
-    throw new Error(
-      'This plot is already trained. Predictions update automatically.',
-    );
   return trainingApi.startTraining(plotId);
 }

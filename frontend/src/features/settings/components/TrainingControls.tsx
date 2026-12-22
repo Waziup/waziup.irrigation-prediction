@@ -37,7 +37,6 @@ export function TrainingControls({
     !!error ||
     !state ||
     running ||
-    finished ||
     startPending;
   return (
     <section
@@ -92,7 +91,9 @@ export function TrainingControls({
             <p className="my-3 leading-relaxed text-gray-600">
               {state.recommendationAvailable
                 ? 'Training finished; a recommendation is available.'
-                : 'Training finished; recommendation is currently unavailable.'}
+                : 'Training finished; recommendation is currently unavailable.'}{' '}
+              The model is retrained automatically on schedule. Retraining now
+              replaces it; predictions return when it finishes.
             </p>
           )}
         </div>
@@ -123,7 +124,17 @@ export function TrainingControls({
           type="button"
           disabled={!!unavailable}
           aria-busy={running || startPending}
-          onClick={onStart}
+          onClick={() => {
+            if (
+              finished &&
+              !window.confirm(
+                `${plotName} is already trained and is retrained automatically, so this is not needed.\n\n` +
+                  'Retrain now anyway? Predictions are unavailable until the new model is ready.',
+              )
+            )
+              return;
+            onStart();
+          }}
         >
           {(running || startPending) && (
             <span
@@ -136,7 +147,7 @@ export function TrainingControls({
             : running
               ? 'Training in background…'
               : finished
-                ? 'Model trained'
+                ? `Retrain ${plotName}`
                 : state?.status === 'error' ||
                     state?.status === 'waiting_for_data'
                   ? 'Train again'

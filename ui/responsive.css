@@ -977,3 +977,21 @@ body {
 [hidden] {
   display: none !important;
 }
+
+/* Optional VWC lines on the plot chart: off by default. */
+.chart-vwc-toggle {
+  flex-shrink: 0;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid #aac9a5;
+  border-radius: 8px;
+  background: #f5f9f3;
+  color: #315f48;
+  font-size: .8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.chart-vwc-toggle:hover { background: #e8f5e6; }
+.chart-vwc-toggle[aria-pressed="true"] { background: #d9eed6; }
+.chart-vwc-toggle[hidden] { display: none; }

@@ -3824,8 +3824,15 @@ def _start_training_in_background(plot, reason):
     missing = _training_prerequisites(plot)
     if missing:
         return "missing", missing
-    _launch_training(plot, reason)
+    if not _launch_training(plot, reason):
+        return "running", []
     return "started", []
+
+
+# Claims a plot for training: checking and setting currently_training happen
+# under this lock, so two triggers arriving together (button, API call,
+# settings save, startup) cannot both start a run for the same plot.
+_training_start_lock = threading.Lock()
 
 
 def _launch_training(plot, reason):
@@ -3835,10 +3842,17 @@ def _launch_training(plot, reason):
     worker can wait for the shared model lock while another plot trains, so
     a request thread must never call it directly: the request would stay
     open until that other training ends.
+
+    Returns False without starting anything when the plot is already
+    training, whichever trigger started that run (including the training
+    thread's own scheduled retraining, which sets currently_training itself).
     """
-    plot.currently_training = True
-    plot.pipeline_cache_status = "running"
-    plot.pipeline_cache_reason = None
+    with _training_start_lock:
+        if getattr(plot, "currently_training", False):
+            return False
+        plot.currently_training = True
+        plot.pipeline_cache_status = "running"
+        plot.pipeline_cache_reason = None
 
     def run():
         try:
@@ -3860,6 +3874,7 @@ def _launch_training(plot, reason):
         temperature_sensors=plot.device_and_sensor_ids_temp,
         threshold_mode=getattr(plot, "threshold_mode", "static"),
     )
+    return True
 
 
 def startTraining(url, body):
@@ -3870,8 +3885,8 @@ def startTraining(url, body):
         return 404, _json_bytes(payload), []
     if getattr(plot, 'currently_training', False):
         return 409, _json_bytes({'status': 'error', 'message': 'Training is already running.'}), []
-    if getattr(plot, 'training_finished', False):
-        return 409, _json_bytes({'status': 'error', 'message': 'This plot is already trained. Predictions update automatically.'}), []
+    # A trained plot may be retrained on request: training_thread.start stops
+    # the prediction worker and the idle training thread before refitting.
     replay_module = _debug_replay_module()
     replay = replay_module.state(plot) if replay_module else None
     if replay is not None and (replay["busy"] or replay["now"] != replay["start"]):
@@ -3889,9 +3904,12 @@ def startTraining(url, body):
         with _replay_control_lock:
             if replay["busy"] or replay["now"] != replay["start"] or plot.currently_training:
                 return 409, _json_bytes({"status": "error", "message": "Replay is busy or has advanced; reset before training."}), []
-            _launch_training(plot, "button")
+            launched = _launch_training(plot, "button")
     else:
-        _launch_training(plot, "button")
+        launched = _launch_training(plot, "button")
+    if not launched:
+        # Another trigger claimed the plot between the check above and here.
+        return 409, _json_bytes({'status': 'error', 'message': 'Training is already running.'}), []
     return 200, _json_bytes({"status": "started",
                              "plot_id": getattr(plot, "stable_id", requested_id)}), []
 
